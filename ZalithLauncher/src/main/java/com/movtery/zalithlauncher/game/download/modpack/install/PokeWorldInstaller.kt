@@ -54,11 +54,8 @@ object PokeWorldInstaller {
             check(json.isFile) {
                 "Папка POKE WORLD уже существует, но профиль не найден. Она не была изменена."
             }
-            VersionsManager.refresh("POKE WORLD already exists", POKE_WORLD_VERSION_NAME)
-            VersionsManager.waitForRefresh()
-            check(VersionsManager.versions.value.any {
-                it.getVersionName() == POKE_WORLD_VERSION_NAME && it.isValid()
-            }) {
+            val existingVersion = VersionsManager.loadVersion(getGameHome(), POKE_WORLD_VERSION_NAME)
+            check(existingVersion?.isValid() == true) {
                 "Папка POKE WORLD найдена, но лаунчер не распознал игровой профиль."
             }
             onProgress(1f, "POKE WORLD уже установлена.")
@@ -113,11 +110,8 @@ object PokeWorldInstaller {
             }
             installed = true
 
-            VersionsManager.refresh("POKE WORLD installer", POKE_WORLD_VERSION_NAME)
-            VersionsManager.waitForRefresh()
-            check(VersionsManager.versions.value.any {
-                it.getVersionName() == POKE_WORLD_VERSION_NAME && it.isValid()
-            }) {
+            val installedVersion = VersionsManager.loadVersion(getGameHome(), POKE_WORLD_VERSION_NAME)
+            check(installedVersion?.isValid() == true) {
                 "Файлы установлены, но Zalith не смог распознать профиль POKE WORLD."
             }
 
