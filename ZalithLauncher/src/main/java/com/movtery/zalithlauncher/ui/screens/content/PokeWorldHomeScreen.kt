@@ -87,7 +87,7 @@ fun PokeWorldHomeScreen(
     val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
 
     DisposableEffect(context) {
-        val player = MediaPlayer.create(context, R.raw.pokeworld_intro)
+        val player = MediaPlayer.create(context, R.raw.pokeworld_theme)
         musicPlayer.value = player
         player?.isLooping = true
         if (musicEnabled) player?.start()

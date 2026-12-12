@@ -86,6 +86,9 @@ jobs:
           test -f "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
+      - name: Prepare POKE WORLD winter background
+        run: python3 scripts/prepare_pokeworld_assets.py
+
       - name: Generate POKE WORLD theme music
         run: python3 scripts/generate_pokeworld_theme.py
 
