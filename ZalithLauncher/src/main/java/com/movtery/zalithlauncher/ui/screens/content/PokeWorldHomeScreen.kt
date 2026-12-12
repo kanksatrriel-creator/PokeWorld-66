@@ -107,6 +107,10 @@ fun PokeWorldHomeScreen(
                         installStatus = status
                     }
                 }
+                // The installer registers files on disk. Refresh the observed Zalith
+                // version list before enabling the Launch button.
+                VersionsManager.refresh("POKE WORLD installed", POKE_WORLD_VERSION_NAME)
+                VersionsManager.waitForRefresh()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
