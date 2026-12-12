@@ -356,13 +356,29 @@ fun AccountItem(
                     .align(Alignment.CenterVertically)
                     .weight(1f)
             ) {
-                Text(text = account.username)
                 Text(
-                    text = getAccountTypeName(account),
-                    style = MaterialTheme.typography.labelMedium
+                    text = account.username,
+                    style = MaterialTheme.typography.titleMedium
                 )
+                if (!account.isLocalAccount()) {
+                    Text(
+                        text = getAccountTypeName(account),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Быстрый доступ к выбору скина
+                if (account.isSkinChangeAllowed()) {
+                    IconButton(onClick = openChangeSkinDialog) {
+                        Icon(
+                            modifier = Modifier.size(24.dp),
+                            painter = painterResource(R.drawable.ic_checkroom),
+                            contentDescription = "Выбрать скин"
+                        )
+                    }
+                }
+
                 //刷新
                 IconButton(
                     onClick = onRefreshClick,
