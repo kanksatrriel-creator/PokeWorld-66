@@ -23,7 +23,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
-const val POKE_WORLD_VERSION_NAME = "POKE WORLD 1.21.1"
+const val POKE_WORLD_VERSION_NAME = "PokeWorld (Fabric) 1.21.1"
 
 private const val ARCHIVE_ROOT = "PokeWorld (Fabric) 1.21.1/"
 private const val ARCHIVE_JSON_NAME = "PokeWorld (Fabric) 1.21.1.json"
@@ -85,23 +85,14 @@ object PokeWorldInstaller {
             onProgress(0.88f, "Проверяем содержимое архива…")
             extractArchive(archive, staging, versionsDirectory, onProgress)
 
-            val sourceJson = File(staging, ARCHIVE_JSON_NAME)
-            check(sourceJson.isFile) { "В архиве отсутствует JSON-профиль Minecraft." }
+            val versionJson = File(staging, ARCHIVE_JSON_NAME)
+            check(versionJson.isFile) { "В архиве отсутствует JSON-профиль Minecraft." }
 
-            val targetJson = File(staging, "$POKE_WORLD_VERSION_NAME.json")
-            check(sourceJson.renameTo(targetJson)) {
-                "Не удалось переименовать JSON-профиль."
-            }
-
-            val metadata = JSONObject(targetJson.readText())
+            // The folder and JSON file keep the archive's native version name.
+            // Normalize only the JSON id so that the installed Zalith version is consistent.
+            val metadata = JSONObject(versionJson.readText())
             metadata.put("id", POKE_WORLD_VERSION_NAME)
-            targetJson.writeText(metadata.toString(2))
-
-            val oldJar = File(staging, "PokeWorld (Fabric) 1.21.1.jar")
-            val newJar = File(staging, "$POKE_WORLD_VERSION_NAME.jar")
-            if (oldJar.isFile) {
-                check(oldJar.renameTo(newJar)) { "Не удалось переименовать клиентский JAR." }
-            }
+            versionJson.writeText(metadata.toString(2))
 
             check(File(staging, "ZalithLauncher/version.config").isFile) {
                 "В архиве отсутствует конфигурация Zalith Launcher."
