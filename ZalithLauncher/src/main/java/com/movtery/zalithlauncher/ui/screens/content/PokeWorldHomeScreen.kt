@@ -30,7 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.content.Context
+import android.media.MediaPlayer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.download.modpack.install.POKE_WORLD_VERSION_NAME
 import com.movtery.zalithlauncher.game.download.modpack.install.PokeWorldInstaller
@@ -75,6 +79,27 @@ fun PokeWorldHomeScreen(
     val scope = rememberCoroutineScope()
     val versions by VersionsManager.versions.collectAsStateWithLifecycle()
     val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
+    val preferences = remember(context) { context.getSharedPreferences("poke_world_ui", Context.MODE_PRIVATE) }
+    var musicEnabled by remember { mutableStateOf(preferences.getBoolean("music_enabled", true)) }
+    val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(context) {
+        val player = MediaPlayer.create(context, R.raw.pokeworld_theme)
+        musicPlayer.value = player
+        player?.isLooping = true
+        if (musicEnabled) player?.start()
+        onDispose {
+            player?.stop()
+            player?.release()
+            musicPlayer.value = null
+        }
+    }
+
+    LaunchedEffect(musicEnabled) {
+        preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
+        musicPlayer.value?.setVolume(if (musicEnabled) 0.75f else 0f, if (musicEnabled) 0.75f else 0f)
+        if (musicEnabled && musicPlayer.value?.isPlaying == false) musicPlayer.value?.start()
+    }
 
     var showInstallConfirmation by remember { mutableStateOf(false) }
     var isInstalling by remember { mutableStateOf(false) }
@@ -145,20 +170,52 @@ fun PokeWorldHomeScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                        onClick = {
+                            backStackViewModel.mainScreen.navigateTo(
+                                screenKey = NormalNavKey.AccountManager(FirstLoginMenu.NORMAL)
+                            )
+                        }
+                    ) {
+                        Text(
+                            text = account?.username?.let { "ИГРОК: $it" } ?: "НИК",
+                            color = PokeWorldWhite,
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        modifier = Modifier.weight(0.8f).height(44.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                         onClick = {
                             backStackViewModel.mainScreen.navigateTo(
                                 screenKey = NormalNavKey.AccountManager()
                             )
                         }
                     ) {
-                        Text(
-                            text = account?.username ?: "ВОЙТИ В АККАУНТ",
-                            color = PokeWorldWhite,
-                            maxLines = 1
-                        )
+                        Text("СКИН", color = PokeWorldWhite, fontSize = 11.sp)
+                    }
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                        onClick = {
+                            backStackViewModel.mainScreen.navigateTo(
+                                screenKey = NormalNavKey.Settings.Launcher
+                            )
+                        }
+                    ) {
+                        Text("НАСТРОЙКИ", color = PokeWorldWhite, fontSize = 11.sp)
+                    }
+                    TextButton(
+                        onClick = { musicEnabled = !musicEnabled },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+                    ) {
+                        Text(if (musicEnabled) "♫ ВКЛ" else "♫ ВЫКЛ", color = PokeWorldGold, fontSize = 11.sp)
                     }
                 }
 
