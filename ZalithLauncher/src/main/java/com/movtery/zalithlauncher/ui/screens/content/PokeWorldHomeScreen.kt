@@ -204,8 +204,9 @@ fun PokeWorldHomeScreen(
                         modifier = Modifier.weight(1f).height(44.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                         onClick = {
-                            backStackViewModel.mainScreen.navigateTo(
-                                screenKey = NormalNavKey.Settings.Launcher
+                            backStackViewModel.mainScreen.removeAndNavigateTo(
+                                removes = backStackViewModel.clearBeforeNavKeys,
+                                screenKey = backStackViewModel.settingsScreen
                             )
                         }
                     ) {
