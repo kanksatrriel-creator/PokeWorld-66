@@ -7,6 +7,7 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,7 +87,7 @@ fun PokeWorldHomeScreen(
     val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
 
     DisposableEffect(context) {
-        val player = MediaPlayer.create(context, R.raw.pokeworld_theme)
+        val player = MediaPlayer.create(context, R.raw.pokeworld_intro)
         musicPlayer.value = player
         player?.isLooping = true
         if (musicEnabled) player?.start()
@@ -151,15 +154,26 @@ fun PokeWorldHomeScreen(
         screenKey = NormalNavKey.LauncherMain,
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { _ ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(PokeWorldNavy, PokeWorldBlue, PokeWorldNavy)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(R.drawable.pokeworld_winter_background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xAA0B1423),
+                                Color(0x44101A2B),
+                                Color(0xCC101A2B)
+                            )
+                        )
                     )
-                )
-        ) {
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -221,28 +235,39 @@ fun PokeWorldHomeScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "POKE",
-                    color = PokeWorldGold,
-                    fontSize = 46.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 7.sp,
-                    lineHeight = 48.sp
-                )
-                Text(
-                    text = "WORLD",
-                    color = PokeWorldWhite,
-                    fontSize = 54.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 4.sp,
-                    lineHeight = 58.sp
-                )
-                Text(
-                    text = "JAVA EDITION  •  COBBLEMON",
-                    color = Color(0xFFB7C7DE),
-                    style = MaterialTheme.typography.labelLarge,
-                    letterSpacing = 2.sp
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(0.9f),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xAA101A2B)),
+                    border = BorderStroke(1.5.dp, Color(0x99FFC94F))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "✦  POKE WORLD  ✦",
+                            color = PokeWorldGold,
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 2.sp,
+                            lineHeight = 42.sp
+                        )
+                        Text(
+                            text = "JAVA EDITION  •  COBBLEMON",
+                            color = PokeWorldWhite,
+                            style = MaterialTheme.typography.labelLarge,
+                            letterSpacing = 1.5.sp
+                        )
+                        Text(
+                            text = "WINTER FESTIVAL",
+                            color = Color(0xFFB7DDF5),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 3.sp
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(28.dp))
                 Card(
