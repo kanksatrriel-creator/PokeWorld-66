@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,7 +58,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -92,6 +95,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.sin
 
 private val PokeWorldNavy = Color(0xFF08152B)
 private val PokeWorldGold = Color(0xFFFFC94F)
@@ -161,7 +165,8 @@ fun PokeWorldHomeScreen(
 
     // Prepare the music off the main thread: MediaPlayer.create() can synchronously
     // decode the audio resource and otherwise delay the first interactive frame.
-    LaunchedEffect(context) {
+    LaunchedEffect(context, musicEnabled) {
+        if (!musicEnabled) return@LaunchedEffect
         val player = withContext(NonCancellable + Dispatchers.IO) {
             MediaPlayer.create(context, R.raw.pokeworld_theme)
         }
@@ -185,12 +190,12 @@ fun PokeWorldHomeScreen(
 
     LaunchedEffect(musicEnabled, musicPlayer.value) {
         preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
-        musicPlayer.value?.setVolume(
-            if (musicEnabled) 0.75f else 0f,
-            if (musicEnabled) 0.75f else 0f
-        )
-        if (musicEnabled && musicPlayer.value?.isPlaying == false) {
-            musicPlayer.value?.start()
+        val player = musicPlayer.value ?: return@LaunchedEffect
+        if (musicEnabled) {
+            player.setVolume(0.75f, 0.75f)
+            if (!player.isPlaying) player.start()
+        } else if (player.isPlaying) {
+            player.pause()
         }
     }
 
@@ -274,6 +279,10 @@ fun PokeWorldHomeScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             }
+
+            // A restrained 24 fps snow-and-twinkle layer adds life without
+            // changing the approved artwork, layout, hit areas, or game renderer.
+            PokeWorldSnowfall()
 
             // Dynamic username covers the placeholder baked into the approved mockup.
             Box(
@@ -419,6 +428,72 @@ fun PokeWorldHomeScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun PokeWorldSnowfall() {
+    // Snapshot state is read only during Canvas drawing, so animation invalidates
+    // the draw phase instead of recomposing the whole launcher screen.
+    val phase = remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        var lastFrameNanos = 0L
+        while (isActive) {
+            withFrameNanos { frameNanos ->
+                if (frameNanos - lastFrameNanos >= 41_666_667L) {
+                    lastFrameNanos = frameNanos
+                    phase.floatValue =
+                        (frameNanos % 120_000_000_000L).toFloat() / 1_000_000_000f
+                }
+            }
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val time = phase.floatValue
+        repeat(14) { index ->
+            val baseX = ((index * 37 + 13) % 101) / 101f
+            val baseY = ((index * 61 + 23) % 97) / 97f
+            val drift = sin(time * 0.31f + index * 1.7f) * 0.012f
+            val x = ((baseX + drift + 1f) % 1f) * size.width
+            val speed = 0.035f + (index % 4) * 0.006f
+            val y = ((baseY + time * speed) % 1f) * size.height
+            val radius = 1.1f + (index % 3) * 0.55f
+            val alpha = 0.16f + (index % 4) * 0.035f
+
+            drawCircle(
+                color = Color.White.copy(alpha = alpha),
+                radius = radius,
+                center = Offset(x, y)
+            )
+        }
+
+        // Tiny warm highlights echo the lights already present in the artwork.
+        repeat(3) { index ->
+            val center = when (index) {
+                0 -> Offset(size.width * 0.24f, size.height * 0.19f)
+                1 -> Offset(size.width * 0.78f, size.height * 0.24f)
+                else -> Offset(size.width * 0.90f, size.height * 0.74f)
+            }
+            val pulse = (sin(time * 1.25f + index * 2.1f) + 1f) * 0.5f
+            val glow = Color(0xFFFFE6A8).copy(alpha = 0.10f + pulse * 0.13f)
+            val arm = 2.5f + pulse * 1.5f
+
+            drawLine(
+                color = glow,
+                start = Offset(center.x - arm, center.y),
+                end = Offset(center.x + arm, center.y),
+                strokeWidth = 1f
+            )
+            drawLine(
+                color = glow,
+                start = Offset(center.x, center.y - arm),
+                end = Offset(center.x, center.y + arm),
+                strokeWidth = 1f
+            )
+            drawCircle(color = glow, radius = 1.25f, center = center)
+        }
     }
 }
 
