@@ -97,7 +97,7 @@ jobs:
           chmod +x gradlew
           ./gradlew ZalithLauncher:assemble${{ inputs.variant }} -Darch=${{ matrix.arch }}
 
-      - name: Sign APK with V1, V2 and V3 schemes for ${{ matrix.arch }}
+      - name: Sign APK with V2 and V3 schemes for ${{ matrix.arch }}
         shell: bash
         run: |
           set -euo pipefail
@@ -129,8 +129,7 @@ jobs:
             --ks-key-alias "$key_alias" \
             --ks-pass env:STORE_PASSWORD \
             --key-pass env:KEY_PASSWORD \
-            --min-sdk-version 23 \
-            --v1-signing-enabled true \
+            --v2-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$signed_apk" \
@@ -150,7 +149,6 @@ jobs:
 
           report="$("$apksigner" verify --verbose --print-certs "$apk")"
           printf '%s\\n' "$report"
-          grep -q 'Verified using v1 scheme (JAR signing): true' <<< "$report"
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$report"
           grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$report"
 
