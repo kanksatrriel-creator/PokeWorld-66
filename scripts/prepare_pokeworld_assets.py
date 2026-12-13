@@ -49,6 +49,9 @@ else:
     if not reference_chunks:
         raise SystemExit("Missing POKE WORLD home-screen reference image")
     encoded = "".join(p.read_text(encoding="ascii").strip() for p in reference_chunks)
+    # The reference is split into fixed-size text chunks; the final joined
+    # base64 stream may omit its terminal padding. Restore it before decoding.
+    encoded += "=" * (-len(encoded) % 4)
     reference_data = base64.b64decode(encoded, validate=True)
 
 if not reference_data.startswith(b"RIFF") or reference_data[8:12] != b"WEBP":
