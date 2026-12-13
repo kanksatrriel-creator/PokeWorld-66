@@ -95,6 +95,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.cos
 import kotlin.math.sin
 
 private val PokeWorldNavy = Color(0xFF08152B)
@@ -433,8 +434,8 @@ fun PokeWorldHomeScreen(
 
 @Composable
 private fun PokeWorldSnowfall() {
-    // Snapshot state is read only during Canvas drawing, so animation invalidates
-    // the draw phase instead of recomposing the whole launcher screen.
+    // Animate only this Canvas at 24 fps. Snapshot reads in the draw phase
+    // invalidate this small layer, not the entire launcher screen.
     val phase = remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
@@ -452,51 +453,104 @@ private fun PokeWorldSnowfall() {
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         val time = phase.floatValue
-        repeat(14) { index ->
-            val baseX = ((index * 37 + 13) % 101) / 101f
-            val baseY = ((index * 61 + 23) % 97) / 97f
-            val drift = sin(time * 0.31f + index * 1.7f) * 0.012f
-            val x = ((baseX + drift + 1f) % 1f) * size.width
-            val speed = 0.035f + (index % 4) * 0.006f
-            val y = ((baseY + time * speed) % 1f) * size.height
-            val radius = 1.1f + (index % 3) * 0.55f
-            val alpha = 0.16f + (index % 4) * 0.035f
+        val unit = density
 
+        // Two clearly visible snow layers: larger flakes in front, smaller
+        // glowing particles farther away. Their positions wrap smoothly.
+        repeat(30) { index ->
+            val baseX = ((index * 47 + 11) % 103) / 103f
+            val baseY = ((index * 67 + 7) % 107) / 107f
+            val drift = sin(time * (0.42f + (index % 4) * 0.08f) + index * 1.31f) * 0.022f
+            val x = ((baseX + drift + 1f) % 1f) * size.width
+            val speed = 0.032f + (index % 5) * 0.008f
+            val y = ((baseY + time * speed) % 1f) * size.height
+            val radius = (1.7f + (index % 4) * 0.85f) * unit
+            val shimmer = (sin(time * 1.4f + index * 2.0f) + 1f) * 0.5f
+            val alpha = 0.42f + shimmer * 0.26f
+
+            drawCircle(
+                color = Color(0xFFBDEBFF).copy(alpha = 0.13f + shimmer * 0.10f),
+                radius = radius * 3.0f,
+                center = Offset(x, y)
+            )
             drawCircle(
                 color = Color.White.copy(alpha = alpha),
                 radius = radius,
                 center = Offset(x, y)
             )
+
+            // Every third particle is a real six-armed snow crystal.
+            if (index % 3 == 0) {
+                val armLength = radius * 2.5f
+                for (armIndex in 0 until 3) {
+                    val angle = armIndex * 1.0471976f
+                    val dx = cos(angle) * armLength
+                    val dy = sin(angle) * armLength
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.48f + shimmer * 0.28f),
+                        start = Offset(x - dx, y - dy),
+                        end = Offset(x + dx, y + dy),
+                        strokeWidth = (0.75f + unit * 0.3f)
+                    )
+                }
+            }
         }
 
-        // Tiny warm highlights echo the lights already present in the artwork.
-        repeat(3) { index ->
+        // Brighter warm sparkles echo the Christmas lights in the artwork.
+        repeat(7) { index ->
             val center = when (index) {
-                0 -> Offset(size.width * 0.24f, size.height * 0.19f)
-                1 -> Offset(size.width * 0.78f, size.height * 0.24f)
-                else -> Offset(size.width * 0.90f, size.height * 0.74f)
+                0 -> Offset(size.width * 0.24f, size.height * 0.18f)
+                1 -> Offset(size.width * 0.78f, size.height * 0.23f)
+                2 -> Offset(size.width * 0.91f, size.height * 0.72f)
+                3 -> Offset(size.width * 0.57f, size.height * 0.13f)
+                4 -> Offset(size.width * 0.11f, size.height * 0.68f)
+                5 -> Offset(size.width * 0.69f, size.height * 0.53f)
+                else -> Offset(size.width * 0.40f, size.height * 0.91f)
             }
-            val pulse = (sin(time * 1.25f + index * 2.1f) + 1f) * 0.5f
-            val glow = Color(0xFFFFE6A8).copy(alpha = 0.10f + pulse * 0.13f)
-            val arm = 2.5f + pulse * 1.5f
+            val pulse = (sin(time * 1.35f + index * 1.7f) + 1f) * 0.5f
+            val glow = Color(0xFFFFE6A8).copy(alpha = 0.18f + pulse * 0.26f)
+            val arm = (3.5f + pulse * 4.0f) * unit
 
+            drawCircle(
+                color = glow.copy(alpha = glow.alpha * 0.38f),
+                radius = arm * 2.8f,
+                center = center
+            )
             drawLine(
                 color = glow,
                 start = Offset(center.x - arm, center.y),
                 end = Offset(center.x + arm, center.y),
-                strokeWidth = 1f
+                strokeWidth = 1.3f * unit
             )
             drawLine(
                 color = glow,
                 start = Offset(center.x, center.y - arm),
                 end = Offset(center.x, center.y + arm),
-                strokeWidth = 1f
+                strokeWidth = 1.3f * unit
             )
-            drawCircle(color = glow, radius = 1.25f, center = center)
+            drawCircle(color = Color.White.copy(alpha = 0.55f + pulse * 0.35f),
+                radius = 1.4f * unit, center = center)
         }
+
+        // Slow breathing outlines make the existing Play / Install controls
+        // feel active without moving, resizing, or intercepting their hit areas.
+        val buttonPulse = (sin(time * 1.1f) + 1f) * 0.5f
+        drawRoundRect(
+            color = Color(0xFFFFD36B).copy(alpha = 0.34f + buttonPulse * 0.30f),
+            topLeft = Offset(size.width * 0.215f, size.height * 0.742f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.275f, size.height * 0.110f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f * unit),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * unit)
+        )
+        drawRoundRect(
+            color = Color(0xFF9ADFFF).copy(alpha = 0.20f + buttonPulse * 0.24f),
+            topLeft = Offset(size.width * 0.218f, size.height * 0.866f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.213f, size.height * 0.100f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f * unit),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.3f * unit)
+        )
     }
 }
-
 @Composable
 private fun PokeWorldSidebarItem(
     icon: Int,
