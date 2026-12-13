@@ -125,7 +125,8 @@ fun AboutInfoScreen(
                         ButtonIconItem(
                             icon = painterResource(R.drawable.poke_world_icon),
                             title = stringResource(R.string.about_launcher_author_movtery_title),
-                            text = stringResource(R.string.about_launcher_author_movtery_text, launcherName)
+                            text = stringResource(R.string.about_launcher_author_movtery_text, launcherName),
+                            button = {}
                         )
                     }
                 }
