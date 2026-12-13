@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,11 +23,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -61,6 +64,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -193,389 +197,132 @@ fun PokeWorldHomeScreen(
                 .fillMaxSize()
                 .background(PokeWorldNavy)
         ) {
-            // The supplied Lucario winter artwork now fills the entire landscape screen.
             Image(
-                painter = painterResource(R.drawable.pokeworld_winter_background),
+                painter = painterResource(R.drawable.pokeworld_reference_screen),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
+                contentScale = ContentScale.FillBounds,
                 modifier = Modifier.fillMaxSize()
             )
+
+            // Dynamic username covers the placeholder baked into the approved mockup.
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colorStops = arrayOf(
-                                0f to Color(0xF2081730),
-                                0.23f to Color(0xD9081730),
-                                0.48f to Color(0x64101C32),
-                                1f to Color(0x20101C32)
-                            )
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x25101A2B),
-                                Color(0x00101A2B),
-                                Color(0x6B08152B)
-                            )
-                        )
-                    )
-            )
-
-            val sidebarWidth = (maxWidth * 0.225f).coerceIn(154.dp, 220.dp)
-            val compactLayout = maxHeight < 380.dp
-            val mainContentTopPadding = maxHeight * (if (compactLayout) 0.12f else 0.19f)
-            val mainContentBottomPadding = maxHeight * 0.055f
-
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = 12.dp,
-                        top = if (compactLayout) 8.dp else 12.dp,
-                        end = 14.dp,
-                        bottom = 10.dp
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    .offset(x = maxWidth * 0.069f, y = maxHeight * 0.319f)
+                    .size(width = maxWidth * 0.112f, height = maxHeight * 0.045f)
+                    .background(Color(0xE9081B38), RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.CenterStart
             ) {
-                // Left rail: brand, account, skin, settings, music and the fixed renderer.
-                Column(
+                Text(
+                    text = account?.username?.takeIf { it.isNotBlank() } ?: "Никнейм",
+                    color = PokeWorldWhite,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 3.dp)
+                )
+            }
+
+            // The reference artwork shows the music switch in its enabled state.
+            if (!musicEnabled) {
+                Box(
                     modifier = Modifier
-                        .width(sidebarWidth)
-                        .fillMaxHeight(),
-                    horizontalAlignment = Alignment.Start
+                        .offset(x = maxWidth * 0.158f, y = maxHeight * 0.602f)
+                        .size(width = maxWidth * 0.044f, height = maxHeight * 0.039f)
+                        .background(Color(0xFF17314D), CircleShape)
+                        .padding(3.dp),
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 8.dp, top = 2.dp, bottom = 12.dp)
-                    ) {
-                        Text(
-                            text = "POKE WORLD",
-                            color = PokeWorldWhite,
-                            fontSize = if (compactLayout) 20.sp else 23.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.5.sp,
-                            lineHeight = 26.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "J A V A   E D I T I O N",
-                            color = Color(0xFFD8E9FC),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.sp
-                        )
-                        Text(
-                            text = "WINTER FESTIVAL",
-                            color = PokeWorldIce,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp
-                        )
-                    }
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color(0xD9081A33)
-                        ),
-                        border = BorderStroke(1.2.dp, Color(0xCC49C9FF))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                        ) {
-                            PokeWorldSidebarItem(
-                                icon = R.drawable.ic_person_outlined,
-                                label = account?.username?.takeIf { it.isNotBlank() } ?: "Никнейм",
-                                onClick = ::openAccountMenu
-                            )
-                            PokeWorldSidebarDivider()
-                            PokeWorldSidebarItem(
-                                icon = R.drawable.ic_styler,
-                                label = "Скин",
-                                onClick = ::openSkinMenu
-                            )
-                            PokeWorldSidebarDivider()
-                            PokeWorldSidebarItem(
-                                icon = R.drawable.ic_settings_filled,
-                                label = "Настройки",
-                                onClick = ::openSettings
-                            )
-                            PokeWorldSidebarDivider()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(46.dp)
-                                    .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_music_note),
-                                    contentDescription = null,
-                                    tint = PokeWorldWhite,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "Музыка",
-                                    color = PokeWorldWhite,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Switch(
-                                    checked = musicEnabled,
-                                    onCheckedChange = { musicEnabled = it },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = PokeWorldGold,
-                                        uncheckedThumbColor = Color(0xFFD5E3F2),
-                                        uncheckedTrackColor = Color(0xFF42536A)
-                                    )
-                                )
-                            }
-                            PokeWorldSidebarDivider()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(42.dp)
-                                    .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_video_settings),
-                                    contentDescription = null,
-                                    tint = PokeWorldWhite,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(9.dp))
-                                Text(
-                                    text = "Рендер",
-                                    color = PokeWorldWhite,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "MobileGlues",
-                                    color = Color(0xFFEAF8FF),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .background(
-                                            Color(0xFF12385C),
-                                            RoundedCornerShape(50)
-                                        )
-                                        .padding(horizontal = 7.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "◉",
-                        color = Color(0x667DCBFA),
-                        fontSize = if (compactLayout) 38.sp else 48.sp,
-                        fontWeight = FontWeight.Light,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(bottom = 2.dp)
+                            .size(18.dp)
+                            .background(Color.White, CircleShape)
                     )
                 }
+            }
 
-                // Main content stays in the lower-left of the open artwork, like the approved mockup.
+            // Transparent hit areas preserve real navigation and launcher actions.
+            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.287f, 0.185f, 0.090f,
+                onClick = ::openAccountMenu)
+            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.382f, 0.185f, 0.087f,
+                onClick = ::openSkinMenu)
+            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.475f, 0.185f, 0.087f,
+                onClick = ::openSettings)
+            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.575f, 0.185f, 0.073f,
+                onClick = { musicEnabled = !musicEnabled })
+
+            PokeWorldHotspot(
+                maxWidth, maxHeight, 0.215f, 0.742f, 0.275f, 0.110f,
+                enabled = !isInstalling,
+                onClick = {
+                    if (installedPack != null) {
+                        VersionsManager.saveVersion(installedPack, refresh = false)
+                        onLaunchGame(installedPack)
+                    } else {
+                        showInstallConfirmation = true
+                    }
+                }
+            )
+            PokeWorldHotspot(
+                maxWidth, maxHeight, 0.218f, 0.866f, 0.213f, 0.100f,
+                enabled = !isInstalling && installedPack == null,
+                onClick = { showInstallConfirmation = true }
+            )
+
+            if (isInstalling) {
                 Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(
-                            start = 4.dp,
-                            top = mainContentTopPadding,
-                            bottom = mainContentBottomPadding
-                        )
+                        .offset(x = maxWidth * 0.215f, y = maxHeight * 0.858f)
+                        .size(width = maxWidth * 0.225f, height = maxHeight * 0.105f)
+                        .background(Color(0xF20A1A35), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth(0.72f)
-                            .widthIn(max = 330.dp)
-                    ) {
-                        Text(
-                            text = "ТВОЙ МИР",
-                            color = PokeWorldWhite,
-                            fontSize = if (compactLayout) 19.sp else 23.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp,
-                            lineHeight = 26.sp
-                        )
-                        Text(
-                            text = "ПОКЕМОНОВ",
-                            color = PokeWorldGold,
-                            fontSize = if (compactLayout) 19.sp else 23.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp,
-                            lineHeight = 27.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color(0xB20B1A32)
-                            ),
-                            border = BorderStroke(1.dp, Color(0x447ACBFA))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(
-                                    horizontal = 14.dp,
-                                    vertical = 10.dp
-                                )
-                            ) {
-                                Text(
-                                    text = "Minecraft 1.21.1",
-                                    color = PokeWorldWhite,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    PokeWorldTag("Fabric")
-                                    PokeWorldTag("Cobblemon")
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = "УСТАНОВКА… ${(installProgress * 100).toInt()}%",
+                        color = PokeWorldWhite,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    LinearProgressIndicator(
+                        progress = { installProgress },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = PokeWorldGold,
+                        trackColor = Color(0xFF40536D)
+                    )
+                }
+            } else if (installedPack != null) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = maxWidth * 0.222f, y = maxHeight * 0.893f)
+                        .size(width = maxWidth * 0.195f, height = maxHeight * 0.045f)
+                        .background(Color(0xE9081B38), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "СБОРКА УСТАНОВЛЕНА",
+                        color = PokeWorldWhite,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth(0.72f)
-                            .widthIn(max = 310.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Button(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(if (compactLayout) 48.dp else 56.dp)
-                                .shadow(
-                                    elevation = 12.dp,
-                                    shape = RoundedCornerShape(22.dp),
-                                    ambientColor = PokeWorldGold.copy(alpha = 0.45f),
-                                    spotColor = PokeWorldGold.copy(alpha = 0.45f)
-                                ),
-                            enabled = !isInstalling,
-                            onClick = {
-                                if (installedPack != null) {
-                                    VersionsManager.saveVersion(installedPack, refresh = false)
-                                    onLaunchGame(installedPack)
-                                } else {
-                                    showInstallConfirmation = true
-                                }
-                            },
-                            shape = RoundedCornerShape(22.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PokeWorldGold,
-                                contentColor = PokeWorldNavy,
-                                disabledContainerColor = Color(0xFF667185),
-                                disabledContentColor = PokeWorldWhite
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_play_arrow_filled),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "ИГРАТЬ",
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.2.sp
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "◉",
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        OutlinedButton(
-                            modifier = Modifier
-                                .fillMaxWidth(0.78f)
-                                .height(if (compactLayout) 40.dp else 44.dp),
-                            enabled = !isInstalling && installedPack == null,
-                            onClick = { showInstallConfirmation = true },
-                            shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.2.dp, Color(0xFFD8F1FF)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = PokeWorldWhite,
-                                disabledContentColor = Color(0xFFB9C9D9)
-                            )
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_download),
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = when {
-                                    isInstalling -> "УСТАНОВКА…"
-                                    installedPack != null -> "СБОРКА УСТАНОВЛЕНА"
-                                    else -> "УСТАНОВИТЬ СБОРКУ"
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-
-                        if (isInstalling) {
-                            LinearProgressIndicator(
-                                progress = { installProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = PokeWorldGold,
-                                trackColor = Color(0xFF42536A)
-                            )
-                            Text(
-                                text = "${installStatus}  ${(installProgress * 100).toInt()}%",
-                                color = PokeWorldWhite,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        } else if (installStatus.isNotBlank()) {
-                            Text(
-                                text = installStatus,
-                                color = PokeWorldWhite,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
-                        installError?.let { message ->
-                            Text(
-                                text = message,
-                                color = Color(0xFFFFA4A4),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
+            installError?.let { message ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(0.5f)
+                        .background(Color(0xF21E1020), RoundedCornerShape(10.dp))
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = message,
+                        color = Color(0xFFFFB6B6),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
@@ -663,5 +410,30 @@ private fun PokeWorldTag(label: String) {
         modifier = Modifier
             .background(Color(0xFF1B3B60), RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
+}
+
+
+@Composable
+private fun PokeWorldHotspot(
+    maxWidth: Dp,
+    maxHeight: Dp,
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .offset(x = maxWidth * x, y = maxHeight * y)
+            .size(width = maxWidth * width, height = maxHeight * height)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
     )
 }

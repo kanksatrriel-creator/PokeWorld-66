@@ -34,3 +34,25 @@ else:
     OUT.write_bytes(data)
     print(f"Prepared {OUT} ({len(data)} bytes)")
     
+
+
+# Reassemble the supplied POKE WORLD home-screen reference from text-safe chunks.
+import base64
+
+REFERENCE = ROOT / "media" / "pokeworld_home_reference.webp"
+REFERENCE_PARTS = ROOT / "scripts" / "pokeworld_reference_parts"
+if REFERENCE.is_file():
+    reference_data = REFERENCE.read_bytes()
+else:
+    reference_chunks = sorted(REFERENCE_PARTS.glob("reference_*.b64"))
+    if not reference_chunks:
+        raise SystemExit("Missing POKE WORLD home-screen reference image")
+    encoded = "".join(p.read_text(encoding="ascii").strip() for p in reference_chunks)
+    reference_data = base64.b64decode(encoded, validate=True)
+
+if not reference_data.startswith(b"RIFF") or reference_data[8:12] != b"WEBP":
+    raise SystemExit("Invalid WebP POKE WORLD home-screen reference")
+RES.mkdir(parents=True, exist_ok=True)
+target = RES / "pokeworld_reference_screen.webp"
+target.write_bytes(reference_data)
+print(f"Installed {target} ({target.stat().st_size} bytes)")
