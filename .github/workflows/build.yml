@@ -129,6 +129,7 @@ jobs:
             --ks-key-alias "$key_alias" \
             --ks-pass env:STORE_PASSWORD \
             --key-pass env:KEY_PASSWORD \
+            --min-sdk-version 23 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
