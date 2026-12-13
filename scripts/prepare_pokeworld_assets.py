@@ -40,7 +40,7 @@ else:
 import base64
 
 REFERENCE = ROOT / "media" / "pokeworld_home_reference.webp"
-REFERENCE_PARTS = ROOT / "scripts" / "pokeworld_reference_parts"
+REFERENCE_PARTS = ROOT / "scripts" / "pokeworld_reference_fixed_parts"
 if REFERENCE.is_file():
     reference_data = REFERENCE.read_bytes()
 else:
