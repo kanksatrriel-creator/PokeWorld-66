@@ -18,13 +18,7 @@
 
 package com.movtery.zalithlauncher.game.renderer
 
-import com.movtery.zalithlauncher.game.renderer.renderers.FreedrenoRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.GL4ESRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.KopperZinkRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.NGGL4ESRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.PanfrostRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.VirGLRenderer
 import com.movtery.zalithlauncher.utils.logging.Logger
 
 private const val TAG = "Renderers"
@@ -48,15 +42,8 @@ object Renderers {
             currentRenderer = null
         }
 
-        addRenderers(
-            NGGL4ESRenderer,
-            GL4ESRenderer,
-            KopperZinkRenderer,
-            MobileGluesRenderer,
-            VirGLRenderer,
-            FreedrenoRenderer,
-            PanfrostRenderer
-        )
+        // POKE WORLD ships with MobileGlues as its only selectable built-in renderer.
+        addRenderers(MobileGluesRenderer)
     }
 
     /**
@@ -86,6 +73,10 @@ object Renderers {
      * 加入单个渲染器
      */
     fun addRenderer(renderer: RendererInterface): Boolean {
+        if (renderer.getUniqueIdentifier() != MobileGluesRenderer.getUniqueIdentifier()) {
+            Logger.info(TAG, "Renderer ignored by POKE WORLD profile: ${renderer.getRendererName()}")
+            return false
+        }
         return if (renderers.any { it.getUniqueIdentifier() == renderer.getUniqueIdentifier() }) {
             Logger.warning(TAG, "The unique identifier of this renderer (${renderer.getRendererName()} - ${renderer.getUniqueIdentifier()}) conflicts with an already loaded renderer. " +
                     "Normally, this shouldn't happen. You deliberately caused this conflict, didn't you, user?")
