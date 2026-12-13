@@ -7,6 +7,7 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
@@ -52,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -59,11 +61,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -95,10 +100,51 @@ fun PokeWorldHomeScreen(
     onLaunchGame: (Version?) -> Unit
 ) {
     val context = LocalContext.current
-    // Decode the reference artwork directly as a bitmap. painterResource() casts
-    // drawable resources to BitmapDrawable and crashes on some Android resource variants.
-    val referenceArtwork = remember(context) {
-        BitmapFactory.decodeResource(context.resources, R.raw.pokeworld_reference_screen)?.asImageBitmap()
+    // Decode the large home-screen artwork off the UI thread and downsample it
+    // to the current display size. The launcher can render its controls immediately
+    // instead of blocking the first frame while the WebP is decoded.
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val targetWidthPx = remember(configuration.screenWidthDp, density.density) {
+        (configuration.screenWidthDp * density.density).toInt().coerceAtLeast(1)
+    }
+    val targetHeightPx = remember(configuration.screenHeightDp, density.density) {
+        (configuration.screenHeightDp * density.density).toInt().coerceAtLeast(1)
+    }
+    val referenceArtwork by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = context,
+        key2 = targetWidthPx,
+        key3 = targetHeightPx
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val resourceId = R.raw.pokeworld_reference_screen
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                inScaled = false
+            }
+            BitmapFactory.decodeResource(context.resources, resourceId, bounds)
+
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                null
+            } else {
+                var sampleSize = 1
+                while (
+                    bounds.outWidth / (sampleSize * 2) >= targetWidthPx &&
+                    bounds.outHeight / (sampleSize * 2) >= targetHeightPx
+                ) {
+                    sampleSize *= 2
+                }
+
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inScaled = false
+                }
+                BitmapFactory.decodeResource(context.resources, resourceId, options)
+                    ?.asImageBitmap()
+            }
+        }
     }
     val scope = rememberCoroutineScope()
     val versions by VersionsManager.versions.collectAsStateWithLifecycle()
