@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
@@ -155,30 +154,11 @@ fun PokeWorldHomeScreen(
         screenKey = NormalNavKey.LauncherMain,
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { _ ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(PokeWorldNavy)
-        ) {
-            // A soft, enlarged copy fills the landscape side areas without cropping Lucario.
+        Box(modifier = Modifier.fillMaxSize()) {
             Image(
                 painter = painterResource(R.drawable.pokeworld_winter_background),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(22.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0x990B1423))
-            )
-            // Keep the supplied square artwork intact and fully visible in the foreground.
-            Image(
-                painter = painterResource(R.drawable.pokeworld_winter_background),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
             Box(
@@ -187,9 +167,9 @@ fun PokeWorldHomeScreen(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0x660B1423),
-                                Color(0x22101A2B),
-                                Color(0x88101A2B)
+                                Color(0xAA0B1423),
+                                Color(0x44101A2B),
+                                Color(0xCC101A2B)
                             )
                         )
                     )
@@ -198,7 +178,7 @@ fun PokeWorldHomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                     .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -256,19 +236,19 @@ fun PokeWorldHomeScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Card(
-                    modifier = Modifier.fillMaxWidth(0.72f),
+                    modifier = Modifier.fillMaxWidth(0.9f),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0x99101A2B)),
-                    border = BorderStroke(1.5.dp, Color(0xBBFFC94F))
+                    colors = CardDefaults.cardColors(containerColor = Color(0xAA101A2B)),
+                    border = BorderStroke(1.5.dp, Color(0x99FFC94F))
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "✦  POKE WORLD  ✦",
                             color = PokeWorldGold,
-                            fontSize = 30.sp,
+                            fontSize = 36.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 2.sp,
                             lineHeight = 42.sp
@@ -289,19 +269,19 @@ fun PokeWorldHomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(28.dp))
                 Card(
-                    modifier = Modifier.fillMaxWidth(0.76f),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = Color(0x9917263B)
+                        containerColor = Color(0xCC17263B)
                     ),
                     border = BorderStroke(1.dp, Color(0x557A9BC5))
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -321,11 +301,11 @@ fun PokeWorldHomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Button(
                     modifier = Modifier
-                        .fillMaxWidth(0.76f)
-                        .height(54.dp),
+                        .fillMaxWidth()
+                        .height(58.dp),
                     enabled = !isInstalling && installedPack == null,
                     onClick = { showInstallConfirmation = true },
                     shape = RoundedCornerShape(18.dp),
@@ -347,11 +327,11 @@ fun PokeWorldHomeScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(
                     modifier = Modifier
-                        .fillMaxWidth(0.76f)
-                        .height(54.dp),
+                        .fillMaxWidth()
+                        .height(58.dp),
                     enabled = installedPack != null && !isInstalling,
                     onClick = {
                         installedPack?.let { version ->
