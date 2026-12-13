@@ -97,6 +97,22 @@ jobs:
           chmod +x gradlew
           ./gradlew ZalithLauncher:assemble${{ inputs.variant }} -Darch=${{ matrix.arch }}
 
+      - name: Verify APK signatures for ${{ matrix.arch }}
+        shell: bash
+        run: |
+          variant="$(echo "${{ inputs.variant }}" | tr '[:upper:]' '[:lower:]')"
+          apk="$(find "ZalithLauncher/build/outputs/apk/$variant" -type f -name '*.apk' -print -quit)"
+          test -n "$apk" || { echo "::error::APK output not found"; exit 1; }
+
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner" || { echo "::error::apksigner not found in Android build-tools"; exit 1; }
+
+          report="$("$apksigner" verify --verbose --print-certs "$apk")"
+          printf '%s\\n' "$report"
+          grep -q 'Verified using v1 scheme (JAR signing): true' <<< "$report"
+          grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$report"
+          grep -q 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$report"
+
       - name: Upload Release APK for ${{ matrix.arch }}
         if: inputs.variant == 'Release'
         continue-on-error: true
