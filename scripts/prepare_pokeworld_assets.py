@@ -38,6 +38,7 @@ else:
 
 # Reassemble the supplied POKE WORLD home-screen reference from text-safe chunks.
 import base64
+import hashlib
 
 REFERENCE = ROOT / "media" / "pokeworld_home_reference.webp"
 REFERENCE_PARTS = ROOT / "scripts" / "pokeworld_reference_fixed_parts"
@@ -57,6 +58,9 @@ if declared_size != len(reference_data):
     raise SystemExit(
         f"Truncated POKE WORLD reference: RIFF declares {declared_size} bytes, got {len(reference_data)}"
     )
+reference_sha256 = hashlib.sha256(reference_data).hexdigest()
+if reference_sha256 != "f6a1e67d15eb0274d2263968b0366ca8f867fb49cfbe2906973478c221c4401f":
+    raise SystemExit(f"Unexpected POKE WORLD reference SHA-256: {reference_sha256}")
 RES.mkdir(parents=True, exist_ok=True)
 RAW_RES = ROOT / "ZalithLauncher" / "src" / "main" / "res" / "raw"
 RAW_RES.mkdir(parents=True, exist_ok=True)
