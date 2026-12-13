@@ -12,7 +12,7 @@ if SUPPLIED.is_file():
     if not data.startswith(b"RIFF") or data[8:12] != b"WEBP":
         raise SystemExit(f"Invalid WebP artwork: {SUPPLIED}")
     RES.mkdir(parents=True, exist_ok=True)
-    for name in ("pokeworld_winter_background.webp", "poke_world_icon.webp"):
+    for name in ("pokeworld_winter_background.webp",):
         target = RES / name
         shutil.copyfile(SUPPLIED, target)
         print(f"Installed {target} ({target.stat().st_size} bytes)")
