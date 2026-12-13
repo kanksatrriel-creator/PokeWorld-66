@@ -231,6 +231,8 @@ fun PokeWorldHomeScreen(
 
             val sidebarWidth = (maxWidth * 0.225f).coerceIn(154.dp, 220.dp)
             val compactLayout = maxHeight < 380.dp
+            val mainContentTopPadding = maxHeight * (if (compactLayout) 0.12f else 0.19f)
+            val mainContentBottomPadding = maxHeight * 0.055f
 
             Row(
                 modifier = Modifier
@@ -400,8 +402,8 @@ fun PokeWorldHomeScreen(
                         .fillMaxHeight()
                         .padding(
                             start = 4.dp,
-                            top = maxHeight * if (compactLayout) 0.12f else 0.19f,
-                            bottom = maxHeight * 0.055f
+                            top = mainContentTopPadding,
+                            bottom = mainContentBottomPadding
                         )
                 ) {
                     Column(
