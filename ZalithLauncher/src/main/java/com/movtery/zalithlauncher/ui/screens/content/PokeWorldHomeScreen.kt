@@ -7,6 +7,7 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -58,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -93,6 +95,11 @@ fun PokeWorldHomeScreen(
     onLaunchGame: (Version?) -> Unit
 ) {
     val context = LocalContext.current
+    // Decode the reference artwork directly as a bitmap. painterResource() casts
+    // drawable resources to BitmapDrawable and crashes on some Android resource variants.
+    val referenceArtwork = remember(context) {
+        BitmapFactory.decodeResource(context.resources, R.raw.pokeworld_reference_screen)?.asImageBitmap()
+    }
     val scope = rememberCoroutineScope()
     val versions by VersionsManager.versions.collectAsStateWithLifecycle()
     val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
@@ -197,12 +204,14 @@ fun PokeWorldHomeScreen(
                 .fillMaxSize()
                 .background(PokeWorldNavy)
         ) {
-            Image(
-                painter = painterResource(R.drawable.pokeworld_reference_screen),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize()
-            )
+            referenceArtwork?.let { artwork ->
+                Image(
+                    bitmap = artwork,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             // Dynamic username covers the placeholder baked into the approved mockup.
             Box(

@@ -53,6 +53,8 @@ else:
 if not reference_data.startswith(b"RIFF") or reference_data[8:12] != b"WEBP":
     raise SystemExit("Invalid WebP POKE WORLD home-screen reference")
 RES.mkdir(parents=True, exist_ok=True)
-target = RES / "pokeworld_reference_screen.webp"
+RAW_RES = ROOT / "ZalithLauncher" / "src" / "main" / "res" / "raw"
+RAW_RES.mkdir(parents=True, exist_ok=True)
+target = RAW_RES / "pokeworld_reference_screen.webp"
 target.write_bytes(reference_data)
 print(f"Installed {target} ({target.stat().st_size} bytes)")
