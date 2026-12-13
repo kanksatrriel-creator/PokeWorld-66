@@ -157,7 +157,7 @@ object PokeWorldInstaller {
                         output.write(buffer, 0, count)
                         digest.update(buffer, 0, count)
                         downloaded += count
-                        if (downloaded - lastReported >= 2L * 1024L * 1024L) {
+                        if (downloaded - lastReported >= 8L * 1024L * 1024L) {
                             lastReported = downloaded
                             val progress = (downloaded.toDouble() / RELEASE_SIZE)
                                 .toFloat().coerceIn(0f, 0.85f)
@@ -206,6 +206,8 @@ object PokeWorldInstaller {
             var extractedBytes = 0L
             var lastReported = 0L
             val rootCanonical = destination.canonicalPath + File.separator
+            // Reuse one transfer buffer for all archive entries to reduce allocation/GC churn.
+            val buffer = ByteArray(128 * 1024)
 
             for (entry in entries) {
                 currentCoroutineContext().ensureActive()
@@ -228,14 +230,13 @@ object PokeWorldInstaller {
 
                 zip.getInputStream(entry).buffered().use { input ->
                     FileOutputStream(outputFile).buffered().use { output ->
-                        val buffer = ByteArray(128 * 1024)
                         while (true) {
                             currentCoroutineContext().ensureActive()
                             val count = input.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
                             extractedBytes += count
-                            if (extractedBytes - lastReported >= 8L * 1024L * 1024L) {
+                            if (extractedBytes - lastReported >= 32L * 1024L * 1024L) {
                                 lastReported = extractedBytes
                                 val progress = 0.88f +
                                     (extractedBytes.toDouble() / totalBytes * 0.09).toFloat()
