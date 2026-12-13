@@ -49,25 +49,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.plugin.Plugin
-import com.movtery.zalithlauncher.game.plugin.driver.Driver
-import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
 import com.movtery.zalithlauncher.game.renderer.LoadedRenderer
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.config.RendererConfigChanges
 import com.movtery.zalithlauncher.game.renderer.loadRenderer
-import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
-import com.movtery.zalithlauncher.path.URL_CLOUD_DRIVE_DRIVER_PLUGINS
-import com.movtery.zalithlauncher.path.URL_CLOUD_RENDERER_PLUGINS
-import com.movtery.zalithlauncher.path.URL_GITHUB_DRIVER_PLUGINS
-import com.movtery.zalithlauncher.path.URL_GITHUB_RENDERER_PLUGINS
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import com.movtery.zalithlauncher.setting.unit.floatRange
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
 import com.movtery.zalithlauncher.ui.components.IntInputField
-import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
@@ -82,21 +74,16 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCa
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SwitchSettingsCard
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.customResolutionRange
-import com.movtery.zalithlauncher.utils.device.checkVulkanSupport
 import com.movtery.zalithlauncher.utils.ensureCustomResolutionInitialized
 import com.movtery.zalithlauncher.utils.getRealScreenSize
-import com.movtery.zalithlauncher.utils.isAdrenoGPU
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.movtery.zalithlauncher.viewmodel.EventViewModel
-import com.movtery.zalithlauncher.viewmodel.sendDLPlugin
 
 @Composable
 fun RendererSettingsScreen(
     key: NestedNavKey.Settings,
     settingsScreenKey: TitledNavKey?,
     mainScreenKey: TitledNavKey?,
-    eventViewModel: EventViewModel,
 ) {
     BaseScreen(
         Triple(key, mainScreenKey, false),
@@ -163,24 +150,7 @@ fun RendererSettingsScreen(
                                     )
                                 }
                             }
-                            IconButton(
-                                onClick = {
-                                    eventViewModel.sendDLPlugin(
-                                        githubLink = URL_GITHUB_RENDERER_PLUGINS,
-                                        cloudDrives = listOf(
-                                            EventViewModel.Event.DownloadPlugins.CloudDrive(
-                                                language = "zh",
-                                                link = URL_CLOUD_RENDERER_PLUGINS
-                                            )
-                                        )
-                                    )
-                                }
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_download_2_filled),
-                                    contentDescription = stringResource(R.string.generic_download)
-                                )
-                            }
+
                         }
                     )
 
@@ -202,7 +172,7 @@ fun RendererSettingsScreen(
 
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Middle,
+                        position = CardPosition.Bottom,
                         unit = RendererSettings.sfpewRelaxedContext,
                         enabled = currentRenderer?.let { renderer ->
                             renderer.supportsSfpewByDefault() ||
@@ -213,86 +183,7 @@ fun RendererSettingsScreen(
                         summary = stringResource(R.string.renderer_config_sfpew_relaxed_context_desc)
                     )
 
-                    val hasVulkanSupport = checkVulkanSupport(LocalContext.current.packageManager)
-                    if (hasVulkanSupport) {
-                        var adrenoGPUAlert by remember { mutableStateOf(false) }
 
-                        SwitchSettingsCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            position = CardPosition.Middle,
-                            unit = RendererSettings.zinkPreferSystemDriver,
-                            title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
-                            summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary),
-                            onCheckedChange = { checked ->
-                                if (checked && isAdrenoGPU()) adrenoGPUAlert = true
-                            }
-                        )
-
-                        if (adrenoGPUAlert) {
-                            SimpleAlertDialog(
-                                title = stringResource(R.string.generic_warning),
-                                text = stringResource(R.string.settings_renderer_zink_driver_adreno),
-                                onConfirm = {
-                                    RendererSettings.zinkPreferSystemDriver.save(true)
-                                    adrenoGPUAlert = false
-                                },
-                                onDismiss = {
-                                    RendererSettings.zinkPreferSystemDriver.save(false)
-                                    adrenoGPUAlert = false
-                                }
-                            )
-                        }
-                    }
-
-                    ListSettingsCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Middle,
-                        unit = RendererSettings.vulkanDriver,
-                        items = DriverPluginManager.getDriverList(),
-                        title = stringResource(R.string.settings_renderer_global_vulkan_driver_title),
-                        getItemText = { it.name },
-                        getItemId = { it.id },
-                        getItemSummary = {
-                            DriverSummaryLayout(it)
-                        },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    eventViewModel.sendDLPlugin(
-                                        githubLink = URL_GITHUB_DRIVER_PLUGINS,
-                                        cloudDrives = listOf(
-                                            EventViewModel.Event.DownloadPlugins.CloudDrive(
-                                                language = "zh",
-                                                link = URL_CLOUD_DRIVE_DRIVER_PLUGINS
-                                            )
-                                        )
-                                    )
-                                }
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_download_2_filled),
-                                    contentDescription = stringResource(R.string.generic_download)
-                                )
-                            }
-                        },
-                        enabled = !hasVulkanSupport || !RendererSettings.zinkPreferSystemDriver.state
-                    )
-
-                    ListSettingsCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
-                        unit = RendererSettings.graphicsApi,
-                        items = GraphicsApi.entries,
-                        title = stringResource(R.string.settings_game_graphics_api_title),
-                        summary = stringResource(R.string.settings_game_graphics_api_summary),
-                        getItemText = {
-                            when (it) {
-                                GraphicsApi.DEFAULT -> stringResource(R.string.settings_game_graphics_api_default)
-                                GraphicsApi.DEFAULT_OPENGL -> stringResource(R.string.settings_game_graphics_api_default_opengl)
-                                else -> it.displayName
-                            }
-                        }
-                    )
                 }
             }
 
@@ -447,18 +338,6 @@ fun RendererSummaryLayout(renderer: LoadedRenderer) {
                     Text(text = "<= $it", style = MaterialTheme.typography.labelSmall)
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun DriverSummaryLayout(driver: Driver) {
-    with(driver) {
-        summary?.let { text ->
-            Text(
-                modifier = Modifier.alpha(0.7f),
-                text = text, style = MaterialTheme.typography.labelSmall
-            )
         }
     }
 }
