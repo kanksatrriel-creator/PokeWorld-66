@@ -291,6 +291,14 @@ android {
         jniLibs {
             useLegacyPackaging = true
             pickFirsts += listOf("**/libbytehook.so")
+            excludes += listOf(
+                "**/libOSMesa_*.so",
+                "**/libgl4es_114.so",
+                "**/libng_gl4es.so",
+                "**/libvirgl_test_server.so",
+                "**/libvirglrenderer_1.so",
+                "**/libzink_dri.so"
+            )
         }
     }
 

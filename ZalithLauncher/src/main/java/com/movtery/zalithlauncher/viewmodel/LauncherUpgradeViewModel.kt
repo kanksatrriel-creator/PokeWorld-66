@@ -177,18 +177,9 @@ class LauncherUpgradeViewModel: ViewModel() {
      * 从远端获取最新的启动器信息
      */
     private suspend fun fetchRemoteData(): RemoteData? {
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                fetchJsonFromSources(
-                    sources = projectInfoSources("v2/latest_version_md.json"),
-                    deserializer = RemoteData.serializer()
-                )
-            }.getOrElse { e ->
-                if (e is CancellationException) throw e
-                Logger.warning(TAG, "Failed to check for launcher upgrade!", e)
-                null
-            }
-        }
+        // POKE WORLD distributes tested builds from its own repository.
+        // Do not query the upstream Zalith feed or show unrelated update notices.
+        return null
     }
 
     /**

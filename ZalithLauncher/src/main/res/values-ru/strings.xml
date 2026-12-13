@@ -808,11 +808,12 @@
     <string name="control_editor_exit_confirm">Выйти без сохранения</string>
     <string name="about_launcher_title">О лаунчере</string>
     <string name="about_launcher_version">Версия лаунчера: %s</string>
-    <string name="about_launcher_author_movtery_title">MovTery</string>
-    <string name="about_launcher_author_movtery_text">Автор %s</string>
+    <string name="about_launcher_author_movtery_title">Команда POKE WORLD</string>
+    <string name="about_launcher_author_movtery_text">Разработка и поддержка проекта %s</string>
     <string name="about_launcher_project_link">Ссылка на проект</string>
     <string name="about_sponsor">Спонсорская поддержка</string>
     <string name="about_acknowledgements_title">Благодарности</string>
+    <string name="about_acknowledgements_zalith_text">Открытая основа лаунчера; исходный проект и авторские права остаются за его авторами.</string>
     <string name="about_acknowledgements_pojav_text">%s использует бэкенд запуска из PojavLauncher</string>
     <string name="about_acknowledgements_modrinth_text">%s портирует предустановки анимации модели игрока из Modrinth</string>
     <string name="about_acknowledgements_pcl_text">%s использует отдельные реализации из PCL2</string>

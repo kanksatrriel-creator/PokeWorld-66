@@ -33,10 +33,22 @@ private const val RELEASE_SIZE = 849_176_179L
 private const val RELEASE_SHA256 =
     "b150ed556c43b2bacae1fd2428e7a4215e777273d93d7b06f6c2651ed03490b9"
 
+private val POKE_WORLD_BALANCED_OPTIONS = linkedMapOf(
+    "renderDistance" to "6",
+    "simulationDistance" to "4",
+    "maxFps" to "60",
+    "particles" to "1",
+    "fancyGraphics" to "false",
+    "ao" to "0",
+    "clouds" to "false",
+    "enableVsync" to "false",
+    "mipmapLevels" to "2"
+)
+
 object PokeWorldInstaller {
     /**
      * Downloads, verifies and installs the published POKE WORLD archive as an isolated
-     * Zalith version. An existing version directory is never overwritten.
+     * game profile. An existing version directory is never overwritten.
      */
     suspend fun install(
         context: Context,
@@ -81,12 +93,13 @@ object PokeWorldInstaller {
             check(staging.mkdirs()) { "Не удалось подготовить папку установки." }
             onProgress(0.88f, "Проверяем содержимое архива…")
             extractArchive(archive, staging, versionsDirectory, onProgress)
+            applyBalancedOptions(staging)
 
             val versionJson = File(staging, ARCHIVE_JSON_NAME)
             check(versionJson.isFile) { "В архиве отсутствует JSON-профиль Minecraft." }
 
-            // The folder and JSON file keep the archive's native version name.
-            // Normalize only the JSON id so that the installed Zalith version is consistent.
+            // Keep the archive's folder and JSON filename, but normalize the profile id
+            // so the launcher can identify this isolated POKE WORLD installation.
             val metadata = JSONObject(versionJson.readText())
             metadata.put("id", POKE_WORLD_VERSION_NAME)
             versionJson.writeText(metadata.toString(2))
@@ -112,7 +125,7 @@ object PokeWorldInstaller {
 
             val installedVersion = VersionsManager.loadVersion(getGameHome(), POKE_WORLD_VERSION_NAME)
             check(installedVersion?.isValid() == true) {
-                "Файлы установлены, но Zalith не смог распознать профиль POKE WORLD."
+                "Файлы установлены, но лаунчер не смог распознать профиль POKE WORLD."
             }
 
             onProgress(1f, "POKE WORLD успешно установлена.")
@@ -124,6 +137,28 @@ object PokeWorldInstaller {
             partialArchive.delete()
             archive.delete()
         }
+    }
+
+    private fun applyBalancedOptions(gameDirectory: File) {
+        val optionsFile = File(gameDirectory, "options.txt")
+        val options = linkedMapOf<String, String>()
+
+        if (optionsFile.isFile) {
+            optionsFile.readLines().forEach { line ->
+                val separator = line.indexOf(':')
+                if (separator > 0) {
+                    options[line.substring(0, separator)] = line.substring(separator + 1)
+                }
+            }
+        }
+
+        POKE_WORLD_BALANCED_OPTIONS.forEach { (key, value) ->
+            options[key] = value
+        }
+
+        optionsFile.writeText(
+            options.entries.joinToString(separator = "\n") { (key, value) -> "$key:$value" } + "\n"
+        )
     }
 
     private suspend fun downloadArchive(

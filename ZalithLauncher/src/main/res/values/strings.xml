@@ -2662,10 +2662,10 @@
     <string name="about_launcher_title">About Launcher</string>
     <!-- Line under the launcher name on the About page; %s is the version number -->
     <string name="about_launcher_version">Launcher Version: %s</string>
-    <!-- Name of the launcher author shown as an item title on the About page -->
-    <string name="about_launcher_author_movtery_title">MovTery</string>
-    <!-- Description under the author name on the About page; %s is the launcher name -->
-    <string name="about_launcher_author_movtery_text">Author of %s</string>
+    <!-- Project team name shown in the About page identity card -->
+    <string name="about_launcher_author_movtery_title">POKE WORLD Team</string>
+    <!-- Short description of the team responsible for the POKE WORLD launcher; %s is the project name -->
+    <string name="about_launcher_author_movtery_text">Development and support for %s</string>
     <!-- Button on the About page opening the project website -->
     <string name="about_launcher_project_link">Project Link</string>
     <!-- Button on the About page opening the sponsorship page; also the title of the sponsorship dialog -->
@@ -2684,6 +2684,8 @@
     <string name="sponsors_last_month_summary">Here are the sponsors who supported %s last month. Thanks for all your support!</string>
     <!-- Section title of the acknowledgements list on the About page -->
     <string name="about_acknowledgements_title">Acknowledgements</string>
+    <!-- About-page attribution for the open-source launcher foundation and its original authors -->
+    <string name="about_acknowledgements_zalith_text">Open-source launcher foundation; original project and copyright remain with its authors.</string>
     <!-- Description of the PojavLauncher item in the acknowledgements; %s is the launcher name -->
     <string name="about_acknowledgements_pojav_text">%s uses the launch backend from PojavLauncher</string>
     <!-- Description of the Modrinth item in the acknowledgements; %s is the launcher name -->
