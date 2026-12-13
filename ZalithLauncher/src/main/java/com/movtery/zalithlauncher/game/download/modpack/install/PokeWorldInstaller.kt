@@ -105,7 +105,7 @@ object PokeWorldInstaller {
             versionJson.writeText(metadata.toString(2))
 
             check(File(staging, "ZalithLauncher/version.config").isFile) {
-                "В архиве отсутствует конфигурация Zalith Launcher."
+                "В архиве отсутствует служебная конфигурация профиля POKE WORLD."
             }
             check(File(staging, "mods").isDirectory) {
                 "В архиве отсутствует папка модификаций."
