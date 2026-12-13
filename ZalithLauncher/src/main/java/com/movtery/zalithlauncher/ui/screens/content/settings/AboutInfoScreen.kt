@@ -387,7 +387,7 @@ private fun ButtonIconItem(
     icon: Painter,
     title: String,
     text: String,
-    button: @Composable RowScope.() -> Unit,
+    button: @Composable RowScope.() -> Unit = {},
     color: Color = itemColor(),
     contentColor: Color = onItemColor(),
 ) {
