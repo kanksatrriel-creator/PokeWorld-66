@@ -52,6 +52,11 @@ else:
 
 if not reference_data.startswith(b"RIFF") or reference_data[8:12] != b"WEBP":
     raise SystemExit("Invalid WebP POKE WORLD home-screen reference")
+declared_size = int.from_bytes(reference_data[4:8], "little") + 8
+if declared_size != len(reference_data):
+    raise SystemExit(
+        f"Truncated POKE WORLD reference: RIFF declares {declared_size} bytes, got {len(reference_data)}"
+    )
 RES.mkdir(parents=True, exist_ok=True)
 RAW_RES = ROOT / "ZalithLauncher" / "src" / "main" / "res" / "raw"
 RAW_RES.mkdir(parents=True, exist_ok=True)
