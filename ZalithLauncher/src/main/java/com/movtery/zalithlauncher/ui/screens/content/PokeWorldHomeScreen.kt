@@ -86,6 +86,9 @@ import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -155,19 +158,31 @@ fun PokeWorldHomeScreen(
     var musicEnabled by remember { mutableStateOf(preferences.getBoolean("music_enabled", true)) }
     val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
 
-    DisposableEffect(context) {
-        val player = MediaPlayer.create(context, R.raw.pokeworld_theme)
+    // Prepare the music off the main thread: MediaPlayer.create() can synchronously
+    // decode the audio resource and otherwise delay the first interactive frame.
+    LaunchedEffect(context) {
+        val player = withContext(NonCancellable + Dispatchers.IO) {
+            MediaPlayer.create(context, R.raw.pokeworld_theme)
+        }
+        if (!currentCoroutineContext().isActive) {
+            player?.release()
+            return@LaunchedEffect
+        }
         musicPlayer.value = player
         player?.isLooping = true
-        if (musicEnabled) player?.start()
-        onDispose {
-            runCatching { player?.stop() }
-            player?.release()
-            musicPlayer.value = null
+
+        try {
+            awaitCancellation()
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main.immediate) {
+                runCatching { player?.stop() }
+                player?.release()
+                if (musicPlayer.value === player) musicPlayer.value = null
+            }
         }
     }
 
-    LaunchedEffect(musicEnabled) {
+    LaunchedEffect(musicEnabled, musicPlayer.value) {
         preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
         musicPlayer.value?.setVolume(
             if (musicEnabled) 0.75f else 0f,
