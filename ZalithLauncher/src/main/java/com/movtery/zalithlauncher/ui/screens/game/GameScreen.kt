@@ -22,16 +22,23 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -899,7 +908,6 @@ fun GameScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GameInfoBox(
     versionName: String,
@@ -915,71 +923,110 @@ private fun GameInfoBox(
         exit = fadeOut(),
         modifier = modifier
     ) {
-        BackgroundCard(
-            modifier = modifier,
-            influencedByBackground = false,
-            shape = MaterialTheme.shapes.extraLarge
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xEF071B2D),
+            contentColor = Color(0xFFEAF7FF),
+            border = BorderStroke(1.dp, Color(0xFF1CACC1)),
+            shadowElevation = 14.dp
         ) {
-            Row {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .padding(vertical = 16.dp)
-                        .padding(start = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    LoadingIndicator(
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .background(Color(0xFF10364C), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(36.dp),
+                            color = Color(0xFF38D5E4),
+                            trackColor = Color(0xFF284B60),
+                            strokeWidth = 3.dp
+                        )
+                    }
 
-                    //提示信息
                     Column(
-                        modifier = Modifier.weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.game_loading),
-                            style = MaterialTheme.typography.bodyLarge
+                            text = "POKE WORLD",
+                            color = Color(0xFF4DDAE5),
+                            style = MaterialTheme.typography.labelMedium
                         )
                         Text(
-                            text = stringResource(R.string.game_loading_version_name, versionName),
-                            style = MaterialTheme.typography.labelLarge
+                            text = "Игра запускается…",
+                            color = Color(0xFFF5FAFE),
+                            style = MaterialTheme.typography.titleMedium
                         )
-                        versionInfo?.let { info ->
+                        Text(
+                            text = "Ожидайте появления игрового экрана",
+                            color = Color(0xFF9CB9C9),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            modifier = Modifier.size(18.dp),
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.generic_close),
+                            tint = Color(0xFFB7CFDA)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(start = 72.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.game_loading_version_name, versionName),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFFDCEAF1)
+                    )
+                    versionInfo?.let { info ->
+                        Text(
+                            text = stringResource(R.string.game_loading_version_info, info),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFFB6CCD8)
+                        )
+                    }
+                    renderer?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = stringResource(R.string.game_loading_version_info, info),
-                                style = MaterialTheme.typography.labelLarge
+                                text = stringResource(R.string.game_loading_renderer, it.name),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFB6CCD8)
                             )
-                        }
-                        renderer?.let {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.game_loading_renderer, it.name),
-                                    style = MaterialTheme.typography.labelLarge
+                            if (it.isPlugin) {
+                                LittleTextLabel(
+                                    modifier = Modifier.padding(start = 6.dp),
+                                    text = stringResource(R.string.generic_plugin)
                                 )
-                                if (it.isPlugin) {
-                                    LittleTextLabel(
-                                        modifier = Modifier.padding(start = 6.dp),
-                                        text = stringResource(R.string.generic_plugin)
-                                    )
-                                }
                             }
                         }
                     }
                 }
 
-                IconButton(
-                    modifier = Modifier.padding(top = 4.dp, end = 4.dp),
-                    onClick = onClose
-                ) {
-                    Icon(
-                        modifier = Modifier.size(18.dp),
-                        painter = painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.generic_close)
-                    )
-                }
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 72.dp)
+                        .height(5.dp),
+                    color = Color(0xFF29D1E0),
+                    trackColor = Color(0xFF24475B)
+                )
             }
         }
     }
