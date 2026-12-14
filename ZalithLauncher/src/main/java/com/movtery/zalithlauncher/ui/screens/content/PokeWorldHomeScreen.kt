@@ -286,6 +286,10 @@ fun PokeWorldHomeScreen(
                             onGameSettings = { openSettings(NormalNavKey.Settings.Game) },
                             onRendererSettings = { openSettings(NormalNavKey.Settings.Renderer) },
                             onControlSettings = { openSettings(NormalNavKey.Settings.Control) },
+                            onGamepadSettings = { openSettings(NormalNavKey.Settings.Gamepad) },
+                            onJavaSettings = { openSettings(NormalNavKey.Settings.JavaManager) },
+                            onControlManager = { openSettings(NormalNavKey.Settings.ControlManager) },
+                            onAboutSettings = { openSettings(NormalNavKey.Settings.AboutInfo) },
                             onLauncherSettings = { openSettings(NormalNavKey.Settings.Launcher) }
                         )
                     }
@@ -689,6 +693,10 @@ private fun PokeSettingsPage(
     onGameSettings: () -> Unit,
     onRendererSettings: () -> Unit,
     onControlSettings: () -> Unit,
+    onGamepadSettings: () -> Unit,
+    onJavaSettings: () -> Unit,
+    onControlManager: () -> Unit,
+    onAboutSettings: () -> Unit,
     onLauncherSettings: () -> Unit
 ) {
     Column(
@@ -704,6 +712,14 @@ private fun PokeSettingsPage(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PokeSettingTile(Modifier.weight(1f), "✧", "Графика", "MobileGlues", onRendererSettings)
             PokeSettingTile(Modifier.weight(1f), "⌖", "Управление", "Кнопки и тач", onControlSettings)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PokeSettingTile(Modifier.weight(1f), "⌁", "Геймпад", "Подключённые контроллеры", onGamepadSettings)
+            PokeSettingTile(Modifier.weight(1f), "J", "Java", "Среда выполнения", onJavaSettings)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PokeSettingTile(Modifier.weight(1f), "▤", "Управление", "Профили кнопок", onControlManager)
+            PokeSettingTile(Modifier.weight(1f), "ⓘ", "О проекте", "Версия и лицензии", onAboutSettings)
         }
         PokeInfoCard {
             Text("ЛАУНЧЕР", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
