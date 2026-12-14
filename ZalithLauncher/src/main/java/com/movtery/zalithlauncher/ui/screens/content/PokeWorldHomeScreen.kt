@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,6 +123,9 @@ fun PokeWorldHomeScreen(
 
     var selectedTab by rememberSaveable { mutableStateOf(PokeTab.HOME) }
     var musicEnabled by remember { mutableStateOf(preferences.getBoolean("music_enabled", true)) }
+    var animatedEffectsEnabled by remember {
+        mutableStateOf(preferences.getBoolean("animated_effects_enabled", true))
+    }
     val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
     var showInstallConfirmation by remember { mutableStateOf(false) }
     var isInstalling by remember { mutableStateOf(false) }
@@ -133,35 +137,13 @@ fun PokeWorldHomeScreen(
         it.getVersionName() == POKE_WORLD_VERSION_NAME && it.isValid()
     }
 
-    // Audio creation and decoding stay away from the UI thread.
-    LaunchedEffect(context, musicEnabled) {
-        preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
-        if (!musicEnabled) return@LaunchedEffect
-        val player = withContext(NonCancellable + Dispatchers.IO) {
-            MediaPlayer.create(context, R.raw.pokeworld_theme)
-        }
-        if (!currentCoroutineContext().isActive) {
-            player?.release()
-            return@LaunchedEffect
-        }
-        musicPlayer.value = player
-        player?.isLooping = true
-        player?.setVolume(0.65f, 0.65f)
-        runCatching { player?.start() }
-        try {
-            awaitCancellation()
-        } finally {
-            withContext(NonCancellable + Dispatchers.Main.immediate) {
-                runCatching { player?.stop() }
-                player?.release()
-                if (musicPlayer.value === player) musicPlayer.value = null
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
         VersionsManager.refresh("POKE WORLD launcher startup", POKE_WORLD_VERSION_NAME)
         VersionsManager.waitForRefresh()
+    }
+
+    LaunchedEffect(animatedEffectsEnabled) {
+        preferences.edit().putBoolean("animated_effects_enabled", animatedEffectsEnabled).apply()
     }
 
     fun startInstallation() {
@@ -210,7 +192,34 @@ fun PokeWorldHomeScreen(
     BaseScreen(
         screenKey = NormalNavKey.LauncherMain,
         currentKey = backStackViewModel.mainScreen.currentKey
-    ) { _ ->
+    ) { isVisible ->
+        // Play the theme only while the launcher home screen is actually visible.
+        // This releases the audio decoder when the user opens settings, downloads, or another screen.
+        LaunchedEffect(context, musicEnabled, selectedTab, isVisible) {
+            preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
+            if (!musicEnabled || selectedTab != PokeTab.HOME || !isVisible) return@LaunchedEffect
+            val player = withContext(NonCancellable + Dispatchers.IO) {
+                MediaPlayer.create(context, R.raw.pokeworld_theme)
+            }
+            if (!currentCoroutineContext().isActive) {
+                player?.release()
+                return@LaunchedEffect
+            }
+            musicPlayer.value = player
+            player?.isLooping = true
+            player?.setVolume(0.65f, 0.65f)
+            runCatching { player?.start() }
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    runCatching { player?.stop() }
+                    player?.release()
+                    if (musicPlayer.value === player) musicPlayer.value = null
+                }
+            }
+        }
+
         MaterialTheme(
             colorScheme = darkColorScheme(
                 primary = PokeCyan,
@@ -250,6 +259,7 @@ fun PokeWorldHomeScreen(
                             username = account?.username?.takeIf { it.isNotBlank() } ?: "Тренер",
                             installed = installedPack != null,
                             installing = isInstalling,
+                            effectsEnabled = animatedEffectsEnabled,
                             onPlay = {
                                 if (installedPack != null) {
                                     VersionsManager.saveVersion(installedPack, refresh = false)
@@ -282,6 +292,8 @@ fun PokeWorldHomeScreen(
                         PokeTab.SETTINGS -> PokeSettingsPage(
                             musicEnabled = musicEnabled,
                             onMusicChange = { musicEnabled = it },
+                            animatedEffectsEnabled = animatedEffectsEnabled,
+                            onAnimatedEffectsChange = { animatedEffectsEnabled = it },
                             onProfile = ::openProfile,
                             onGameSettings = { openSettings(NormalNavKey.Settings.Game) },
                             onRendererSettings = { openSettings(NormalNavKey.Settings.Renderer) },
@@ -377,7 +389,8 @@ private fun PokeHomePage(
     installing: Boolean,
     onPlay: () -> Unit,
     onInstall: () -> Unit,
-    onDownloads: () -> Unit
+    onDownloads: () -> Unit,
+    effectsEnabled: Boolean
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 690.dp
@@ -387,7 +400,7 @@ private fun PokeHomePage(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                PokeHeroCard(username, Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 390.dp), true)
+                PokeHeroCard(username, Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 390.dp), true, effectsEnabled)
                 PokeGameStatusRow(installed, installing)
                 PokeActionButtons(installed, installing, onPlay, onInstall, onDownloads)
             }
@@ -397,7 +410,7 @@ private fun PokeHomePage(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PokeHeroCard(username, Modifier.weight(1.35f).fillMaxHeight(), false)
+                PokeHeroCard(username, Modifier.weight(1.35f).fillMaxHeight(), false, effectsEnabled)
                 Column(
                     Modifier.weight(0.9f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.Center
@@ -418,13 +431,23 @@ private fun PokeHomePage(
 }
 
 @Composable
-private fun PokeHeroCard(username: String, modifier: Modifier = Modifier, compact: Boolean) {
-    val transition = rememberInfiniteTransition(label = "Lucario aura")
-    val aura by transition.animateFloat(
-        initialValue = 0.25f, targetValue = 0.72f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
-        label = "Aura glow"
-    )
+private fun PokeHeroCard(
+    username: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean,
+    effectsEnabled: Boolean
+) {
+    val aura = if (effectsEnabled) {
+        val transition = rememberInfiniteTransition(label = "Lucario aura")
+        val animatedAura by transition.animateFloat(
+            initialValue = 0.25f, targetValue = 0.72f,
+            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+            label = "Aura glow"
+        )
+        animatedAura
+    } else {
+        0.35f
+    }
     Box(modifier.clip(RoundedCornerShape(28.dp)).background(PokeNavySoft)) {
         Image(
             painter = painterResource(R.drawable.pokeworld_winter_background),
@@ -441,7 +464,7 @@ private fun PokeHeroCard(username: String, modifier: Modifier = Modifier, compac
                 )
             )
         )
-        PokeSnowLayer(Modifier.fillMaxSize(), 0.75f)
+        if (effectsEnabled) PokeSnowLayer(Modifier.fillMaxSize(), 0.75f)
         Box(
             Modifier.align(Alignment.TopStart).padding(14.dp)
                 .clip(CircleShape).background(Color(0xC9081A30))
@@ -689,6 +712,8 @@ private fun PokeNewsPage(onOpenProject: () -> Unit, onOpenReleases: () -> Unit) 
 private fun PokeSettingsPage(
     musicEnabled: Boolean,
     onMusicChange: (Boolean) -> Unit,
+    animatedEffectsEnabled: Boolean,
+    onAnimatedEffectsChange: (Boolean) -> Unit,
     onProfile: () -> Unit,
     onGameSettings: () -> Unit,
     onRendererSettings: () -> Unit,
@@ -725,6 +750,12 @@ private fun PokeSettingsPage(
             Text("ЛАУНЧЕР", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(8.dp))
             PokeSettingRow("Звук главного экрана", "Музыка POKE WORLD", musicEnabled, onMusicChange)
+            PokeSettingRow(
+                "Анимированный фон",
+                "Снег и свечение на главном экране",
+                animatedEffectsEnabled,
+                onAnimatedEffectsChange
+            )
             PokeSecondaryAction("ОТКРЫТЬ НАСТРОЙКИ ЛАУНЧЕРА", onLauncherSettings)
         }
         PokeInfoCard {
@@ -789,6 +820,7 @@ private fun PokeInfoCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
             .background(Brush.linearGradient(listOf(Color(0xE91A3A59), Color(0xE9102944))))
+            .border(1.dp, Color(0x3348BDE0), RoundedCornerShape(21.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         content = content
@@ -856,7 +888,9 @@ private fun PokeSettingTile(
     onClick: () -> Unit
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(PokePanel)
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(Color(0xE91A3B5A), Color(0xE90E263E))))
+            .border(1.dp, Color(0x2E69DDF2), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
