@@ -13,10 +13,12 @@ import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -72,7 +74,7 @@ object PokeWorldInstaller {
         var installed = false
 
         try {
-            partialArchive.delete()
+            // Keep an incomplete .part file after a network failure so the next attempt can resume.
             downloadArchive(partialArchive, onProgress)
             check(partialArchive.renameTo(archive)) {
                 "Не удалось сохранить загруженный архив."
@@ -121,7 +123,7 @@ object PokeWorldInstaller {
             if (installed) destination.deleteRecursively()
             throw throwable
         } finally {
-            partialArchive.delete()
+            // An unfinished .part file is intentionally retained for resumable retry.
             archive.delete()
         }
     }
@@ -130,54 +132,154 @@ object PokeWorldInstaller {
         destination: File,
         onProgress: suspend (Float, String) -> Unit
     ) {
-        val connection = (URL(RELEASE_URL).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 30_000
-            readTimeout = 120_000
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", "POKE-WORLD-Launcher")
+        // A previous process may have completed the file but exited before the rename.
+        if (destination.exists() && destination.length() > RELEASE_SIZE) {
+            destination.delete()
+        }
+        if (destination.isFile && destination.length() == RELEASE_SIZE) {
+            val completedHash = sha256(destination)
+            if (completedHash == RELEASE_SHA256) {
+                onProgress(0.86f, "Архив уже загружен и проверен.")
+                return
+            }
+            destination.delete()
         }
 
-        try {
-            val response = connection.responseCode
-            check(response in 200..299) {
-                "GitHub вернул ошибку загрузки: HTTP $response."
-            }
+        val maxAttempts = 4
+        var lastFailure: IOException? = null
 
-            val digest = MessageDigest.getInstance("SHA-256")
-            var downloaded = 0L
-            var lastReported = 0L
-            connection.inputStream.buffered().use { input ->
-                FileOutputStream(destination).buffered().use { output ->
-                    val buffer = ByteArray(128 * 1024)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                        digest.update(buffer, 0, count)
-                        downloaded += count
-                        if (downloaded - lastReported >= 8L * 1024L * 1024L) {
-                            lastReported = downloaded
-                            val progress = (downloaded.toDouble() / RELEASE_SIZE)
-                                .toFloat().coerceIn(0f, 0.85f)
-                            onProgress(progress, "Загружаем POKE WORLD…")
-                        }
-                    }
+        for (attempt in 0 until maxAttempts) {
+            currentCoroutineContext().ensureActive()
+            val existingBytes = if (destination.isFile) destination.length() else 0L
+            val connection = (URL(RELEASE_URL).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 30_000
+                readTimeout = 120_000
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "POKE-WORLD-Launcher")
+                if (existingBytes > 0L) {
+                    setRequestProperty("Range", "bytes=$existingBytes-")
                 }
             }
 
-            check(downloaded == RELEASE_SIZE) {
-                "Размер архива не совпадает с опубликованным релизом."
+            try {
+                val response = connection.responseCode
+                if (response == 416 && existingBytes > 0L) {
+                    destination.delete()
+                    throw IOException("Сервер отклонил продолжение загрузки. Начинаем заново.")
+                }
+                if (response >= 500) {
+                    throw IOException("GitHub временно недоступен: HTTP $response.")
+                }
+
+                val append = when {
+                    existingBytes > 0L && response == 206 -> {
+                        val contentRange = connection.getHeaderField("Content-Range").orEmpty()
+                        if (!contentRange.startsWith("bytes $existingBytes-")) {
+                            destination.delete()
+                            throw IOException("Сервер вернул некорректный диапазон данных.")
+                        }
+                        true
+                    }
+                    response == 200 -> false
+                    response == 206 -> throw IOException("Сервер неожиданно вернул частичный архив.")
+                    else -> {
+                        check(response in 200..299) {
+                            "GitHub вернул ошибку загрузки: HTTP $response."
+                        }
+                        false
+                    }
+                }
+
+                val initialBytes = if (append) existingBytes else 0L
+                val digest = MessageDigest.getInstance("SHA-256")
+                if (append) {
+                    // Include the retained prefix in the final checksum before appending new bytes.
+                    FileInputStream(destination).buffered().use { prefix ->
+                        val prefixBuffer = ByteArray(128 * 1024)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = prefix.read(prefixBuffer)
+                            if (count < 0) break
+                            digest.update(prefixBuffer, 0, count)
+                        }
+                    }
+                }
+
+                var downloaded = initialBytes
+                var lastReported = initialBytes
+                connection.inputStream.buffered().use { input ->
+                    FileOutputStream(destination, append).buffered().use { output ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            digest.update(buffer, 0, count)
+                            downloaded += count
+                            if (downloaded - lastReported >= 8L * 1024L * 1024L) {
+                                lastReported = downloaded
+                                val progress = (downloaded.toDouble() / RELEASE_SIZE)
+                                    .toFloat().coerceIn(0f, 0.85f)
+                                onProgress(progress, "Загружаем POKE WORLD…")
+                            }
+                            if (downloaded > RELEASE_SIZE) {
+                                destination.delete()
+                                error("Размер загруженного архива превышает опубликованный размер.")
+                            }
+                        }
+                    }
+                }
+
+                if (downloaded < RELEASE_SIZE) {
+                    throw IOException(
+                        "Соединение прервалось на $downloaded из $RELEASE_SIZE байт. " +
+                            "Повторяем загрузку с места остановки."
+                    )
+                }
+
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                if (actualHash != RELEASE_SHA256) {
+                    destination.delete()
+                    throw IOException("Проверка SHA-256 не пройдена. Повторяем загрузку архива.")
+                }
+                onProgress(0.86f, "Архив загружен и проверен.")
+                return
+            } catch (error: IOException) {
+                lastFailure = error
+                if (attempt == maxAttempts - 1) {
+                    throw IOException(
+                        "Не удалось загрузить POKE WORLD после $maxAttempts попыток. " +
+                            "Частично загруженные данные сохранены для продолжения.",
+                        error
+                    )
+                }
+                onProgress(
+                    (if (destination.isFile) destination.length().toDouble() / RELEASE_SIZE else 0.0)
+                        .toFloat().coerceIn(0f, 0.85f),
+                    "Связь прервалась. Продолжаем загрузку…"
+                )
+                delay(700L * (attempt + 1))
+            } finally {
+                connection.disconnect()
             }
-            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
-            check(actualHash == RELEASE_SHA256) {
-                "Проверка SHA-256 не пройдена. Архив повреждён."
-            }
-            onProgress(0.86f, "Архив загружен и проверен.")
-        } finally {
-            connection.disconnect()
         }
+
+        throw IOException("Не удалось загрузить POKE WORLD.", lastFailure)
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).buffered().use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private suspend fun extractArchive(
