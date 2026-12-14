@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -385,21 +387,60 @@ fun TitleTaskFlowDialog(
                     .wrapContentHeight()
                     .then(
                         if (logOutput != null) {
-                            Modifier.fillMaxWidth(0.8f)
-                        } else Modifier
+                            Modifier.fillMaxWidth(0.92f)
+                        } else Modifier.fillMaxWidth()
                     ),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = cardColor(false),
-                contentColor = onCardColor(),
-                shadowElevation = 6.dp
+                shape = RoundedCornerShape(26.dp),
+                color = Color(0xFF071B2D),
+                contentColor = Color(0xFFEAF7FF),
+                border = BorderStroke(1.dp, Color(0xFF1A9DB6)),
+                shadowElevation = 14.dp
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFF10374C),
+                            border = BorderStroke(1.dp, Color(0xFF1C9FB7))
+                        ) {
+                            Icon(
+                                modifier = Modifier.padding(12.dp).size(28.dp),
+                                painter = painterResource(R.drawable.ic_sports_esports_filled),
+                                contentDescription = null,
+                                tint = Color(0xFF39D9E7)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "POKE WORLD",
+                                color = Color(0xFF4DDAE5),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                text = title,
+                                color = Color(0xFFF4FAFF),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = "Подготовка тренерской станции",
+                                color = Color(0xFF9BB9C9),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+
                     if (logOutput == null) {
                         TaskFlowListColumn(
-                            title = title,
+                            title = "ЭТАПЫ ЗАПУСКА",
                             tasks = tasks,
                             modifier = Modifier.weight(1f, fill = false)
                         )
@@ -409,7 +450,7 @@ fun TitleTaskFlowDialog(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             TaskFlowListColumn(
-                                title = title,
+                                title = "ЭТАПЫ ЗАПУСКА",
                                 tasks = tasks,
                                 modifier = Modifier.weight(1f)
                             )
@@ -423,7 +464,14 @@ fun TitleTaskFlowDialog(
                     }
 
                     Button(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF153D59),
+                            contentColor = Color(0xFFF2FAFF)
+                        ),
                         onClick = onCancel
                     ) {
                         MarqueeText(text = stringResource(R.string.generic_cancel))
@@ -442,12 +490,13 @@ private fun TaskFlowListColumn(
 ) {
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium
+            color = Color(0xFF54C9D7),
+            style = MaterialTheme.typography.labelSmall
         )
 
         val scrollState = rememberLazyListState()
@@ -461,7 +510,7 @@ private fun TaskFlowListColumn(
                 InstallingTaskItem(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 4.dp),
                     title = task.title,
                     runningIcon = task.runningIcon,
                     task = task.task
@@ -484,74 +533,102 @@ private fun InstallingTaskItem(
     val taskMessage by task.message.collectAsStateWithLifecycle()
     val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    val icon = when (taskStage) {
+        TaskStage.PREPARING -> R.drawable.ic_schedule_outlined
+        TaskStage.RUNNING -> runningIcon ?: R.drawable.ic_download
+        TaskStage.COMPLETED -> R.drawable.ic_check
+    }
+    val statusColor = when (taskStage) {
+        TaskStage.PREPARING -> Color(0xFF9BB6C8)
+        TaskStage.RUNNING -> Color(0xFF45DCE8)
+        TaskStage.COMPLETED -> Color(0xFF4BD6A0)
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(15.dp),
+        color = Color(0xFF0D2A40),
+        contentColor = Color(0xFFEAF7FF),
+        border = BorderStroke(1.dp, Color(0xFF183D53))
     ) {
-        val icon = when (taskStage) {
-            TaskStage.PREPARING -> R.drawable.ic_schedule_outlined
-            TaskStage.RUNNING -> runningIcon ?: R.drawable.ic_download
-            TaskStage.COMPLETED -> R.drawable.ic_check
-        }
-        Icon(
-            modifier = Modifier.size(24.dp),
-            painter = painterResource(icon),
-            contentDescription = null
-        )
-
-        Column(modifier = modifier.weight(1f)) {
-            AndroidStringText(
-                text = title,
-                style = MaterialTheme.typography.labelLarge
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                modifier = Modifier.size(23.dp),
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = statusColor
             )
-            if (taskStage == TaskStage.RUNNING) {
-                taskMessage?.let { message ->
-                    AndroidStringText(
-                        modifier = Modifier.padding(top = 4.dp),
-                        text = message,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-                @Composable
-                fun RateBytesPerSecText() {
-                    rateBytesPerSec?.let { bytes ->
-                        val text = remember(bytes) { "${formatFileSize(bytes)}/s" }
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-                if (taskProgress < 0) { //负数则代表不确定
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LinearProgressIndicator(
-                            modifier = Modifier.weight(1f)
-                        )
-                        RateBytesPerSecText()
-                    }
-                } else {
-                    val progressText = "${(taskProgress * 100).toInt()}%"
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LinearProgressIndicator(
-                            progress = { taskProgress },
-                            modifier = Modifier
-                                .weight(1f)
-                                .align(Alignment.CenterVertically)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AndroidStringText(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge
+                )
+
+                if (taskStage == TaskStage.RUNNING) {
+                    taskMessage?.let { message ->
+                        AndroidStringText(
+                            text = message,
+                            style = MaterialTheme.typography.labelSmall
                         )
-                        RateBytesPerSecText()
-                        Text(
-                            text = progressText,
-                            style = MaterialTheme.typography.labelMedium
-                        )
+                    }
+
+                    @Composable
+                    fun RateBytesPerSecText() {
+                        rateBytesPerSec?.let { bytes ->
+                            val text = remember(bytes) { "${formatFileSize(bytes)}/s" }
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF9CB8C9)
+                            )
+                        }
+                    }
+
+                    if (taskProgress < 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LinearProgressIndicator(
+                                modifier = Modifier.weight(1f),
+                                color = Color(0xFF29D1E0),
+                                trackColor = Color(0xFF24475B)
+                            )
+                            RateBytesPerSecText()
+                        }
+                    } else {
+                        val progressText = "${(taskProgress * 100).toInt()}%"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { taskProgress },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .align(Alignment.CenterVertically),
+                                color = Color(0xFF29D1E0),
+                                trackColor = Color(0xFF24475B)
+                            )
+                            RateBytesPerSecText()
+                            Text(
+                                text = progressText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF9CB8C9)
+                            )
+                        }
                     }
                 }
             }
