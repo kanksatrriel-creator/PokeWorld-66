@@ -36,6 +36,7 @@ fun LauncherScreen(
 ) {
     PokeWorldHomeScreen(
         backStackViewModel = backStackViewModel,
-        onLaunchGame = onLaunchGame
+        onLaunchGame = onLaunchGame,
+        onOpenLink = onOpenLink
     )
 }

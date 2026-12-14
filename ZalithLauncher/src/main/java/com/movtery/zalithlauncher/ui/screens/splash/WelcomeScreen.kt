@@ -50,6 +50,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -120,6 +122,19 @@ fun WelcomeScreen(
             }
         }
 
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = Color(0xFF69DDF2),
+                onPrimary = Color(0xFF071426),
+                secondary = Color(0xFFFFD16C),
+                onSecondary = Color(0xFF071426),
+                background = Color(0xFF071426),
+                surface = Color(0xFF0D2038),
+                onSurface = Color(0xFFF4FAFF),
+                surfaceVariant = Color(0xFF1A3A58),
+                onSurfaceVariant = Color(0xFFABC4D8)
+            )
+        ) {
         ScreenTypeLayout(
             modifier = modifier.background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
@@ -191,6 +206,7 @@ fun WelcomeScreen(
                     }
                 }
             }
+        }
         }
     }
 }

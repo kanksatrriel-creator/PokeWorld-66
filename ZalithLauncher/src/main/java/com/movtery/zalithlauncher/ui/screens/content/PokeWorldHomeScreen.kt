@@ -7,30 +7,36 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaPlayer
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,43 +44,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,78 +91,51 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.cos
 import kotlin.math.sin
 
-private val PokeWorldNavy = Color(0xFF08152B)
-private val PokeWorldGold = Color(0xFFFFC94F)
-private val PokeWorldWhite = Color(0xFFF7F8FC)
-private val PokeWorldIce = Color(0xFF72D8FF)
+private val PokeNavy = Color(0xFF071426)
+private val PokeNavySoft = Color(0xFF0D2038)
+private val PokePanel = Color(0xE817304B)
+private val PokePanelLight = Color(0xFF1A3A58)
+private val PokeCyan = Color(0xFF69DDF2)
+private val PokeGold = Color(0xFFFFD16C)
+private val PokeRed = Color(0xFFFF6478)
+private val PokeWhite = Color(0xFFF4FAFF)
+private val PokeMuted = Color(0xFFABC4D8)
 
+private enum class PokeTab { HOME, DOWNLOADS, NEWS, SETTINGS }
+
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun PokeWorldHomeScreen(
     backStackViewModel: ScreenBackStackViewModel,
-    onLaunchGame: (Version?) -> Unit
+    onLaunchGame: (Version?) -> Unit,
+    onOpenLink: (String) -> Unit
 ) {
     val context = LocalContext.current
-    // Decode the large home-screen artwork off the UI thread and downsample it
-    // to the current display size. The launcher can render its controls immediately
-    // instead of blocking the first frame while the WebP is decoded.
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
-    val targetWidthPx = remember(configuration.screenWidthDp, density.density) {
-        (configuration.screenWidthDp * density.density).toInt().coerceAtLeast(1)
-    }
-    val targetHeightPx = remember(configuration.screenHeightDp, density.density) {
-        (configuration.screenHeightDp * density.density).toInt().coerceAtLeast(1)
-    }
-    val referenceArtwork by produceState<ImageBitmap?>(
-        initialValue = null,
-        key1 = context,
-        key2 = targetWidthPx,
-        key3 = targetHeightPx
-    ) {
-        value = withContext(Dispatchers.IO) {
-            val resourceId = R.raw.pokeworld_reference_screen
-            val bounds = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-                inScaled = false
-            }
-            BitmapFactory.decodeResource(context.resources, resourceId, bounds)
-
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                null
-            } else {
-                var sampleSize = 1
-                while (
-                    bounds.outWidth / (sampleSize * 2) >= targetWidthPx &&
-                    bounds.outHeight / (sampleSize * 2) >= targetHeightPx
-                ) {
-                    sampleSize *= 2
-                }
-
-                val options = BitmapFactory.Options().apply {
-                    inSampleSize = sampleSize
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                    inScaled = false
-                }
-                BitmapFactory.decodeResource(context.resources, resourceId, options)
-                    ?.asImageBitmap()
-            }
-        }
-    }
     val scope = rememberCoroutineScope()
     val versions by VersionsManager.versions.collectAsStateWithLifecycle()
     val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
     val preferences = remember(context) {
         context.getSharedPreferences("poke_world_ui", Context.MODE_PRIVATE)
     }
+
+    var selectedTab by rememberSaveable { mutableStateOf(PokeTab.HOME) }
     var musicEnabled by remember { mutableStateOf(preferences.getBoolean("music_enabled", true)) }
     val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
+    var showInstallConfirmation by remember { mutableStateOf(false) }
+    var isInstalling by remember { mutableStateOf(false) }
+    var installProgress by remember { mutableFloatStateOf(0f) }
+    var installStatus by remember { mutableStateOf("") }
+    var installError by remember { mutableStateOf<String?>(null) }
 
-    // Prepare the music off the main thread: MediaPlayer.create() can synchronously
-    // decode the audio resource and otherwise delay the first interactive frame.
+    val installedPack = versions.firstOrNull {
+        it.getVersionName() == POKE_WORLD_VERSION_NAME && it.isValid()
+    }
+
+    // Audio creation and decoding stay away from the UI thread.
     LaunchedEffect(context, musicEnabled) {
+        preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
         if (!musicEnabled) return@LaunchedEffect
         val player = withContext(NonCancellable + Dispatchers.IO) {
             MediaPlayer.create(context, R.raw.pokeworld_theme)
@@ -177,7 +146,8 @@ fun PokeWorldHomeScreen(
         }
         musicPlayer.value = player
         player?.isLooping = true
-
+        player?.setVolume(0.65f, 0.65f)
+        runCatching { player?.start() }
         try {
             awaitCancellation()
         } finally {
@@ -189,27 +159,6 @@ fun PokeWorldHomeScreen(
         }
     }
 
-    LaunchedEffect(musicEnabled, musicPlayer.value) {
-        preferences.edit().putBoolean("music_enabled", musicEnabled).apply()
-        val player = musicPlayer.value ?: return@LaunchedEffect
-        if (musicEnabled) {
-            player.setVolume(0.75f, 0.75f)
-            if (!player.isPlaying) player.start()
-        } else if (player.isPlaying) {
-            player.pause()
-        }
-    }
-
-    var showInstallConfirmation by remember { mutableStateOf(false) }
-    var isInstalling by remember { mutableStateOf(false) }
-    var installProgress by remember { mutableFloatStateOf(0f) }
-    var installStatus by remember { mutableStateOf("") }
-    var installError by remember { mutableStateOf<String?>(null) }
-
-    val installedPack = versions.firstOrNull {
-        it.getVersionName() == POKE_WORLD_VERSION_NAME && it.isValid()
-    }
-
     LaunchedEffect(Unit) {
         VersionsManager.refresh("POKE WORLD launcher startup", POKE_WORLD_VERSION_NAME)
         VersionsManager.waitForRefresh()
@@ -218,16 +167,16 @@ fun PokeWorldHomeScreen(
     fun startInstallation() {
         if (isInstalling || installedPack != null) return
         showInstallConfirmation = false
+        selectedTab = PokeTab.DOWNLOADS
         isInstalling = true
         installProgress = 0f
         installStatus = "Подготовка загрузки…"
         installError = null
-
         scope.launch {
             try {
                 PokeWorldInstaller.install(context) { progress, status ->
                     withContext(Dispatchers.Main.immediate) {
-                        installProgress = progress
+                        installProgress = progress.coerceIn(0f, 1f)
                         installStatus = status
                     }
                 }
@@ -244,20 +193,15 @@ fun PokeWorldHomeScreen(
         }
     }
 
-    fun openSettings() {
+    fun openSettings(section: NormalNavKey.Settings) {
+        backStackViewModel.settingsScreen.clearWith(section)
         backStackViewModel.mainScreen.removeAndNavigateTo(
             removes = backStackViewModel.clearBeforeNavKeys,
             screenKey = backStackViewModel.settingsScreen
         )
     }
 
-    fun openAccountMenu() {
-        backStackViewModel.mainScreen.navigateTo(
-            screenKey = NormalNavKey.AccountManager(FirstLoginMenu.NORMAL)
-        )
-    }
-
-    fun openSkinMenu() {
+    fun openProfile() {
         backStackViewModel.mainScreen.navigateTo(
             screenKey = NormalNavKey.AccountManager()
         )
@@ -267,373 +211,699 @@ fun PokeWorldHomeScreen(
         screenKey = NormalNavKey.LauncherMain,
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { _ ->
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(PokeWorldNavy)
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = PokeCyan,
+                onPrimary = PokeNavy,
+                secondary = PokeGold,
+                onSecondary = PokeNavy,
+                tertiary = PokeRed,
+                background = PokeNavy,
+                surface = PokeNavySoft,
+                onSurface = PokeWhite,
+                onBackground = PokeWhite,
+                surfaceVariant = PokePanelLight,
+                onSurfaceVariant = PokeMuted
+            )
         ) {
-            referenceArtwork?.let { artwork ->
-                Image(
-                    bitmap = artwork,
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            // A restrained 24 fps snow-and-twinkle layer adds life without
-            // changing the approved artwork, layout, hit areas, or game renderer.
-            PokeWorldSnowfall()
-
-            // Dynamic username covers the placeholder baked into the approved mockup.
-            Box(
+            Column(
                 modifier = Modifier
-                    .offset(x = maxWidth * 0.069f, y = maxHeight * 0.319f)
-                    .size(width = maxWidth * 0.112f, height = maxHeight * 0.045f)
-                    .background(Color(0xE9081B38), RoundedCornerShape(4.dp)),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = account?.username?.takeIf { it.isNotBlank() } ?: "Никнейм",
-                    color = PokeWorldWhite,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 3.dp)
-                )
-            }
-
-            // The reference artwork shows the music switch in its enabled state.
-            if (!musicEnabled) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = maxWidth * 0.158f, y = maxHeight * 0.602f)
-                        .size(width = maxWidth * 0.044f, height = maxHeight * 0.039f)
-                        .background(Color(0xFF17314D), CircleShape)
-                        .padding(3.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .background(Color.White, CircleShape)
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF061323), Color(0xFF0A1D34), Color(0xFF102947))
+                        )
                     )
-                }
-            }
-
-            // Transparent hit areas preserve real navigation and launcher actions.
-            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.287f, 0.185f, 0.090f,
-                onClick = ::openAccountMenu)
-            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.382f, 0.185f, 0.087f,
-                onClick = ::openSkinMenu)
-            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.475f, 0.185f, 0.087f,
-                onClick = ::openSettings)
-            PokeWorldHotspot(maxWidth, maxHeight, 0.018f, 0.575f, 0.185f, 0.073f,
-                onClick = { musicEnabled = !musicEnabled })
-
-            PokeWorldHotspot(
-                maxWidth, maxHeight, 0.215f, 0.742f, 0.275f, 0.110f,
-                enabled = !isInstalling,
-                onClick = {
-                    if (installedPack != null) {
-                        VersionsManager.saveVersion(installedPack, refresh = false)
-                        onLaunchGame(installedPack)
-                    } else {
-                        showInstallConfirmation = true
+            ) {
+                PokeTopBar(
+                    username = account?.username?.takeIf { it.isNotBlank() } ?: "Тренер",
+                    onProfile = ::openProfile
+                )
+                AnimatedContent(
+                    targetState = selectedTab,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(120)) },
+                    label = "PokeWorld page transition"
+                ) { tab ->
+                    when (tab) {
+                        PokeTab.HOME -> PokeHomePage(
+                            username = account?.username?.takeIf { it.isNotBlank() } ?: "Тренер",
+                            installed = installedPack != null,
+                            installing = isInstalling,
+                            onPlay = {
+                                if (installedPack != null) {
+                                    VersionsManager.saveVersion(installedPack, refresh = false)
+                                    onLaunchGame(installedPack)
+                                } else showInstallConfirmation = true
+                            },
+                            onInstall = { showInstallConfirmation = true },
+                            onDownloads = { selectedTab = PokeTab.DOWNLOADS }
+                        )
+                        PokeTab.DOWNLOADS -> PokeDownloadsPage(
+                            installed = installedPack != null,
+                            installing = isInstalling,
+                            progress = installProgress,
+                            status = installStatus,
+                            error = installError,
+                            onOpenGameFiles = { backStackViewModel.navigateToDownload() },
+                            onInstall = { showInstallConfirmation = true },
+                            onPlay = {
+                                if (installedPack != null) {
+                                    VersionsManager.saveVersion(installedPack, refresh = false)
+                                    onLaunchGame(installedPack)
+                                }
+                            },
+                            onRetry = { showInstallConfirmation = true }
+                        )
+                        PokeTab.NEWS -> PokeNewsPage(
+                            onOpenProject = { onOpenLink("https://github.com/kanksatrriel-creator/PokeWorld-66") },
+                            onOpenReleases = { onOpenLink("https://github.com/kanksatrriel-creator/PokeWorld-66/releases") }
+                        )
+                        PokeTab.SETTINGS -> PokeSettingsPage(
+                            musicEnabled = musicEnabled,
+                            onMusicChange = { musicEnabled = it },
+                            onProfile = ::openProfile,
+                            onGameSettings = { openSettings(NormalNavKey.Settings.Game) },
+                            onRendererSettings = { openSettings(NormalNavKey.Settings.Renderer) },
+                            onControlSettings = { openSettings(NormalNavKey.Settings.Control) },
+                            onLauncherSettings = { openSettings(NormalNavKey.Settings.Launcher) }
+                        )
                     }
                 }
-            )
-            PokeWorldHotspot(
-                maxWidth, maxHeight, 0.218f, 0.866f, 0.213f, 0.100f,
-                enabled = !isInstalling && installedPack == null,
-                onClick = { showInstallConfirmation = true }
-            )
-
-            if (isInstalling) {
-                Column(
-                    modifier = Modifier
-                        .offset(x = maxWidth * 0.215f, y = maxHeight * 0.858f)
-                        .size(width = maxWidth * 0.225f, height = maxHeight * 0.105f)
-                        .background(Color(0xF20A1A35), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "УСТАНОВКА… ${(installProgress * 100).toInt()}%",
-                        color = PokeWorldWhite,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    LinearProgressIndicator(
-                        progress = { installProgress },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = PokeWorldGold,
-                        trackColor = Color(0xFF40536D)
-                    )
-                }
-            } else if (installedPack != null) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = maxWidth * 0.222f, y = maxHeight * 0.893f)
-                        .size(width = maxWidth * 0.195f, height = maxHeight * 0.045f)
-                        .background(Color(0xE9081B38), RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "СБОРКА УСТАНОВЛЕНА",
-                        color = PokeWorldWhite,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            installError?.let { message ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(0.5f)
-                        .background(Color(0xF21E1020), RoundedCornerShape(10.dp))
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = message,
-                        color = Color(0xFFFFB6B6),
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                PokeBottomNavigation(
+                    selected = selectedTab,
+                    onSelect = { selectedTab = it }
+                )
             }
         }
     }
 
     if (showInstallConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showInstallConfirmation = false },
-            title = { Text("Установить POKE WORLD?") },
-            text = {
-                Text(
-                    "Будет загружен архив размером около 810 МиБ. Понадобится дополнительное место для распаковки. Рекомендуется подключиться к Wi-Fi."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { startInstallation() }) {
-                    Text("УСТАНОВИТЬ")
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = PokeCyan,
+                onPrimary = PokeNavy,
+                surface = PokeNavySoft,
+                onSurface = PokeWhite
+            )
+        ) {
+            AlertDialog(
+                onDismissRequest = { showInstallConfirmation = false },
+                containerColor = PokeNavySoft,
+                titleContentColor = PokeWhite,
+                textContentColor = PokeMuted,
+                title = { Text("Установить POKE WORLD?") },
+                text = {
+                    Text(
+                        "Загрузится официальная сборка POKE WORLD для Minecraft 1.21.1. " +
+                            "Понадобится дополнительное место для распаковки. Лучше использовать Wi-Fi."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = ::startInstallation) {
+                        Text("УСТАНОВИТЬ", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showInstallConfirmation = false }) {
+                        Text("ПОЗЖЕ")
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showInstallConfirmation = false }) {
-                    Text("ОТМЕНА")
+            )
+        }
+    }
+}
+
+@Composable
+private fun PokeTopBar(username: String, onProfile: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().background(Color(0xFF08182B))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(R.drawable.poke_world_icon),
+            contentDescription = "POKE WORLD",
+            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text("POKE WORLD", color = PokeWhite, fontSize = 17.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+            Text("ТРЕНЕРСКАЯ СТАНЦИЯ  •  ANDROID", color = PokeCyan,
+                fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        Row(
+            modifier = Modifier.clip(CircleShape).background(PokePanel)
+                .clickable(onClick = onProfile).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(7.dp).background(Color(0xFF67E6A7), CircleShape))
+            Spacer(Modifier.width(7.dp))
+            Text(username, color = PokeWhite, fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun PokeHomePage(
+    username: String,
+    installed: Boolean,
+    installing: Boolean,
+    onPlay: () -> Unit,
+    onInstall: () -> Unit,
+    onDownloads: () -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 690.dp
+        if (compact) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                PokeHeroCard(username, Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 390.dp), true)
+                PokeGameStatusRow(installed, installing)
+                PokeActionButtons(installed, installing, onPlay, onInstall, onDownloads)
+            }
+        } else {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PokeHeroCard(username, Modifier.weight(1.35f).fillMaxHeight(), false)
+                Column(
+                    Modifier.weight(0.9f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("ТВОЁ ПРИКЛЮЧЕНИЕ\nНАЧИНАЕТСЯ ЗДЕСЬ",
+                        color = PokeWhite, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Собирай команду, исследуй мир и отправляйся навстречу новым открытиям.",
+                        color = PokeMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(16.dp))
+                    PokeGameStatusRow(installed, installing)
+                    Spacer(Modifier.height(12.dp))
+                    PokeActionButtons(installed, installing, onPlay, onInstall, onDownloads)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PokeHeroCard(username: String, modifier: Modifier = Modifier, compact: Boolean) {
+    val transition = rememberInfiniteTransition(label = "Lucario aura")
+    val aura by transition.animateFloat(
+        initialValue = 0.25f, targetValue = 0.72f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+        label = "Aura glow"
+    )
+    Box(modifier.clip(RoundedCornerShape(28.dp)).background(PokeNavySoft)) {
+        Image(
+            painter = painterResource(R.drawable.pokeworld_winter_background),
+            contentDescription = "Лукарио в зимнем мире POKE WORLD",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x22101C33),
+                    0.52f to Color(0x33101C33),
+                    1f to Color(0xF2071728)
+                )
+            )
+        )
+        PokeSnowLayer(Modifier.fillMaxSize(), 0.75f)
+        Box(
+            Modifier.align(Alignment.TopStart).padding(14.dp)
+                .clip(CircleShape).background(Color(0xC9081A30))
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            Text("✦  МИР ПОКЕМОНОВ", color = PokeGold,
+                fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                color = PokeCyan.copy(alpha = aura * 0.14f),
+                radius = size.minDimension * 0.34f,
+                center = Offset(size.width * 0.72f, size.height * 0.53f),
+                style = Stroke(width = 18f)
+            )
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0081728))))
+                .padding(horizontal = 18.dp, vertical = if (compact) 18.dp else 22.dp)
+        ) {
+            Text("POKE WORLD", color = PokeWhite,
+                fontSize = if (compact) 26.sp else 31.sp,
+                fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+            Text(
+                "ПРИКЛЮЧЕНИЕ ЖДЁТ, $username",
+                color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(14.dp).size(46.dp)
+                .clip(CircleShape).background(Color(0xA60A1C30)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("✦", color = PokeGold, fontSize = 21.sp)
+        }
+    }
+}
+
+@Composable
+private fun PokeGameStatusRow(installed: Boolean, installing: Boolean) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PokeStatusPill(Modifier.weight(1f), "MINECRAFT", "1.21.1", PokeCyan)
+        PokeStatusPill(Modifier.weight(1f), "MOD LOADER", "FABRIC", PokeGold)
+        PokeStatusPill(
+            Modifier.weight(1f), "СБОРКА",
+            when { installing -> "УСТАНОВКА"; installed -> "ГОТОВА"; else -> "НЕ УСТАНОВЛЕНА" },
+            if (installed) Color(0xFF71E0A6) else PokeRed
         )
     }
 }
 
 @Composable
-private fun PokeWorldSnowfall() {
-    // Animate only this Canvas at 24 fps. Snapshot reads in the draw phase
-    // invalidate this small layer, not the entire launcher screen.
-    val phase = remember { mutableFloatStateOf(0f) }
+private fun PokeStatusPill(modifier: Modifier, top: String, bottom: String, accent: Color) {
+    Column(
+        modifier.clip(RoundedCornerShape(15.dp)).background(PokePanel)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(top, color = PokeMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+        Text(bottom, color = accent, fontSize = 10.sp,
+            fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
-    LaunchedEffect(Unit) {
-        var lastFrameNanos = 0L
-        while (isActive) {
-            withFrameNanos { frameNanos ->
-                if (frameNanos - lastFrameNanos >= 41_666_667L) {
-                    lastFrameNanos = frameNanos
-                    phase.floatValue =
-                        (frameNanos % 120_000_000_000L).toFloat() / 1_000_000_000f
-                }
-            }
+@Composable
+private fun PokeActionButtons(
+    installed: Boolean,
+    installing: Boolean,
+    onPlay: () -> Unit,
+    onInstall: () -> Unit,
+    onDownloads: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Button(
+            onClick = if (installed) onPlay else onInstall,
+            enabled = !installing,
+            modifier = Modifier.fillMaxWidth().height(54.dp)
+                .shadow(12.dp, RoundedCornerShape(18.dp), ambientColor = PokeCyan.copy(alpha = 0.2f)),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PokeCyan, contentColor = PokeNavy,
+                disabledContainerColor = PokePanelLight, disabledContentColor = PokeMuted
+            )
+        ) {
+            Text(
+                if (installing) "УСТАНОВКА…" else if (installed) "▶  ИГРАТЬ" else "↓  УСТАНОВИТЬ СБОРКУ",
+                fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp
+            )
+        }
+        Button(
+            onClick = onDownloads,
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PokePanelLight,
+                contentColor = PokeWhite
+            )
+        ) {
+            Text("ФАЙЛЫ И ЗАГРУЗКИ", fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
+}
 
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val time = phase.floatValue
-        val unit = density
-
-        // Two clearly visible snow layers: larger flakes in front, smaller
-        // glowing particles farther away. Their positions wrap smoothly.
-        repeat(30) { index ->
-            val baseX = ((index * 47 + 11) % 103) / 103f
-            val baseY = ((index * 67 + 7) % 107) / 107f
-            val drift = sin(time * (0.42f + (index % 4) * 0.08f) + index * 1.31f) * 0.022f
-            val x = ((baseX + drift + 1f) % 1f) * size.width
-            val speed = 0.032f + (index % 5) * 0.008f
-            val y = ((baseY + time * speed) % 1f) * size.height
-            val radius = (1.7f + (index % 4) * 0.85f) * unit
-            val shimmer = (sin(time * 1.4f + index * 2.0f) + 1f) * 0.5f
-            val alpha = 0.42f + shimmer * 0.26f
-
-            drawCircle(
-                color = Color(0xFFBDEBFF).copy(alpha = 0.13f + shimmer * 0.10f),
-                radius = radius * 3.0f,
-                center = Offset(x, y)
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = alpha),
-                radius = radius,
-                center = Offset(x, y)
-            )
-
-            // Every third particle is a real six-armed snow crystal.
-            if (index % 3 == 0) {
-                val armLength = radius * 2.5f
-                for (armIndex in 0 until 3) {
-                    val angle = armIndex * 1.0471976f
-                    val dx = cos(angle) * armLength
-                    val dy = sin(angle) * armLength
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.48f + shimmer * 0.28f),
-                        start = Offset(x - dx, y - dy),
-                        end = Offset(x + dx, y + dy),
-                        strokeWidth = (0.75f + unit * 0.3f)
+@Composable
+private fun PokeDownloadsPage(
+    installed: Boolean,
+    installing: Boolean,
+    progress: Float,
+    status: String,
+    error: String?,
+    onOpenGameFiles: () -> Unit,
+    onInstall: () -> Unit,
+    onPlay: () -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        PokePageHeading("ЦЕНТР УПРАВЛЕНИЯ", "Загрузки и установка",
+            "Все этапы подготовки POKE WORLD в одном месте.")
+        PokeInfoCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.pokeworld_winter_background),
+                    contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(90.dp).clip(RoundedCornerShape(18.dp))
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("POKE WORLD", color = PokeWhite, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    Text("Minecraft 1.21.1 • Fabric • Cobblemon", color = PokeMuted, fontSize = 10.sp)
+                    Spacer(Modifier.height(7.dp))
+                    PokeMiniBadge(
+                        when { installing -> "В ПРОЦЕССЕ"; installed -> "УСТАНОВЛЕНА"; else -> "ГОТОВА К УСТАНОВКЕ" },
+                        if (installed) Color(0xFF71E0A6) else PokeGold
                     )
                 }
             }
         }
-
-        // Brighter warm sparkles echo the Christmas lights in the artwork.
-        repeat(7) { index ->
-            val center = when (index) {
-                0 -> Offset(size.width * 0.24f, size.height * 0.18f)
-                1 -> Offset(size.width * 0.78f, size.height * 0.23f)
-                2 -> Offset(size.width * 0.91f, size.height * 0.72f)
-                3 -> Offset(size.width * 0.57f, size.height * 0.13f)
-                4 -> Offset(size.width * 0.11f, size.height * 0.68f)
-                5 -> Offset(size.width * 0.69f, size.height * 0.53f)
-                else -> Offset(size.width * 0.40f, size.height * 0.91f)
+        PokeInfoCard {
+            Text("СОСТОЯНИЕ СБОРКИ", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(10.dp))
+            when {
+                installing -> {
+                    val progressLabel = (progress * 100f).toInt().toString() + "%"
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(progressLabel, color = PokeWhite, fontSize = 29.sp, fontWeight = FontWeight.Black)
+                        Spacer(Modifier.weight(1f))
+                        Text("ВЫПОЛНЯЕТСЯ", color = PokeGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    LinearProgressIndicator(
+                        progress = { progress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                        color = PokeCyan, trackColor = Color(0xFF28425E)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(status.ifBlank { "Подготавливаем файлы…" }, color = PokeMuted, fontSize = 11.sp)
+                }
+                error != null -> {
+                    Text("Не удалось завершить установку", color = PokeRed, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text(error, color = PokeMuted, fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    PokePrimaryAction("ПОВТОРИТЬ УСТАНОВКУ", onRetry)
+                }
+                installed -> {
+                    Text("Сборка готова к запуску", color = Color(0xFF71E0A6), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Файлы POKE WORLD обнаружены. Можно переходить в игру.", color = PokeMuted, fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    PokePrimaryAction("ЗАПУСТИТЬ ИГРУ", onPlay)
+                }
+                else -> {
+                    Text("Сборка ещё не установлена", color = PokeWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        "Установщик загрузит архив, проверит контрольную сумму и распакует файлы в папку игры.",
+                        color = PokeMuted, fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    PokePrimaryAction("СКАЧАТЬ И УСТАНОВИТЬ", onInstall)
+                }
             }
-            val pulse = (sin(time * 1.35f + index * 1.7f) + 1f) * 0.5f
-            val glow = Color(0xFFFFE6A8).copy(alpha = 0.18f + pulse * 0.26f)
-            val arm = (3.5f + pulse * 4.0f) * unit
-
-            drawCircle(
-                color = glow.copy(alpha = glow.alpha * 0.38f),
-                radius = arm * 2.8f,
-                center = center
+        }
+        PokeInfoCard {
+            Text("ДРУГИЕ ИГРОВЫЕ ФАЙЛЫ", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Нужна отдельная версия Minecraft, Java или дополнительные игровые компоненты? Открой встроенный менеджер загрузок.",
+                color = PokeMuted,
+                fontSize = 11.sp
             )
-            drawLine(
-                color = glow,
-                start = Offset(center.x - arm, center.y),
-                end = Offset(center.x + arm, center.y),
-                strokeWidth = 1.3f * unit
-            )
-            drawLine(
-                color = glow,
-                start = Offset(center.x, center.y - arm),
-                end = Offset(center.x, center.y + arm),
-                strokeWidth = 1.3f * unit
-            )
-            drawCircle(color = Color.White.copy(alpha = 0.55f + pulse * 0.35f),
-                radius = 1.4f * unit, center = center)
+            Spacer(Modifier.height(10.dp))
+            PokeSecondaryAction("ОТКРЫТЬ МЕНЕДЖЕР ИГРОВЫХ ФАЙЛОВ", onOpenGameFiles)
         }
 
-        // Slow breathing outlines make the existing Play / Install controls
-        // feel active without moving, resizing, or intercepting their hit areas.
-        val buttonPulse = (sin(time * 1.1f) + 1f) * 0.5f
-        drawRoundRect(
-            color = Color(0xFFFFD36B).copy(alpha = 0.34f + buttonPulse * 0.30f),
-            topLeft = Offset(size.width * 0.215f, size.height * 0.742f),
-            size = androidx.compose.ui.geometry.Size(size.width * 0.275f, size.height * 0.110f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f * unit),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f * unit)
-        )
-        drawRoundRect(
-            color = Color(0xFF9ADFFF).copy(alpha = 0.20f + buttonPulse * 0.24f),
-            topLeft = Offset(size.width * 0.218f, size.height * 0.866f),
-            size = androidx.compose.ui.geometry.Size(size.width * 0.213f, size.height * 0.100f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f * unit),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.3f * unit)
-        )
+        PokeInfoCard {
+            Text("КАК ПРОХОДИТ УСТАНОВКА", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(9.dp))
+            PokeStepRow("01", "Загрузка", "Получение архива сборки")
+            PokeStepRow("02", "Проверка", "Контрольная сумма SHA-256")
+            PokeStepRow("03", "Распаковка", "Размещение игровых файлов")
+            PokeStepRow("04", "Подготовка", "Обновление списка версий")
+        }
     }
 }
+
 @Composable
-private fun PokeWorldSidebarItem(
-    icon: Int,
-    label: String,
+private fun PokeNewsPage(onOpenProject: () -> Unit, onOpenReleases: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        PokePageHeading("ДОРОЖНЫЙ ЖУРНАЛ", "Новости POKE WORLD",
+            "Следи за развитием проекта и выходом обновлений.")
+        PokeInfoCard {
+            PokeMiniBadge("ПРОЕКТ В РАЗРАБОТКЕ", PokeGold)
+            Spacer(Modifier.height(10.dp))
+            Text("Мы создаём мобильный мир покемонов", color = PokeWhite,
+                fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(7.dp))
+            Text(
+                "POKE WORLD объединяет Minecraft, Cobblemon и отдельный Android-лаунчер. " +
+                    "Здесь будут появляться новости о новых функциях, тестировании и обновлениях.",
+                color = PokeMuted, fontSize = 12.sp
+            )
+            Spacer(Modifier.height(14.dp))
+            PokeSecondaryAction("ОТКРЫТЬ ПРОЕКТ НА GITHUB", onOpenProject)
+        }
+        PokeInfoCard {
+            Text("ОБНОВЛЕНИЯ", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(8.dp))
+            Text("История релизов", color = PokeWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Проверяй опубликованные версии сборки и изменения.", color = PokeMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(12.dp))
+            PokeSecondaryAction("ПОСМОТРЕТЬ РЕЛИЗЫ", onOpenReleases)
+        }
+    }
+}
+
+@Composable
+private fun PokeSettingsPage(
+    musicEnabled: Boolean,
+    onMusicChange: (Boolean) -> Unit,
+    onProfile: () -> Unit,
+    onGameSettings: () -> Unit,
+    onRendererSettings: () -> Unit,
+    onControlSettings: () -> Unit,
+    onLauncherSettings: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        PokePageHeading("ЦЕНТР ТРЕНЕРА", "Настройки",
+            "Управляй профилем, игрой и самим лаунчером.")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PokeSettingTile(Modifier.weight(1f), "◉", "Профиль", "Никнейм и скин", onProfile)
+            PokeSettingTile(Modifier.weight(1f), "⚙", "Игра", "Память и запуск", onGameSettings)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PokeSettingTile(Modifier.weight(1f), "✧", "Графика", "MobileGlues", onRendererSettings)
+            PokeSettingTile(Modifier.weight(1f), "⌖", "Управление", "Кнопки и тач", onControlSettings)
+        }
+        PokeInfoCard {
+            Text("ЛАУНЧЕР", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(8.dp))
+            PokeSettingRow("Звук главного экрана", "Музыка POKE WORLD", musicEnabled, onMusicChange)
+            PokeSecondaryAction("ОТКРЫТЬ НАСТРОЙКИ ЛАУНЧЕРА", onLauncherSettings)
+        }
+        PokeInfoCard {
+            Text("ГРАФИЧЕСКИЙ ДВИЖОК", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(5.dp))
+            Text("MobileGlues", color = PokeWhite, fontSize = 17.sp, fontWeight = FontWeight.Black)
+            Text(
+                "Переход открывает штатные параметры рендерера. Лаунчер не меняет драйвер и не сбрасывает графические настройки автоматически.",
+                color = PokeMuted, fontSize = 11.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun PokeBottomNavigation(selected: PokeTab, onSelect: (PokeTab) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFF071426)).padding(horizontal = 9.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        PokeNavItem("Главная", "⌂", selected == PokeTab.HOME, Modifier.weight(1f)) { onSelect(PokeTab.HOME) }
+        PokeNavItem("Загрузки", "↓", selected == PokeTab.DOWNLOADS, Modifier.weight(1f)) { onSelect(PokeTab.DOWNLOADS) }
+        PokeNavItem("Новости", "✦", selected == PokeTab.NEWS, Modifier.weight(1f)) { onSelect(PokeTab.NEWS) }
+        PokeNavItem("Настройки", "⚙", selected == PokeTab.SETTINGS, Modifier.weight(1f)) { onSelect(PokeTab.SETTINGS) }
+    }
+}
+
+@Composable
+private fun PokeNavItem(
+    title: String,
+    glyph: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    Column(
+        modifier.clip(RoundedCornerShape(15.dp))
+            .background(if (selected) Color(0xFF173B59) else Color.Transparent)
+            .clickable(onClick = onClick).padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(glyph, color = if (selected) PokeCyan else PokeMuted,
+            fontSize = 19.sp, fontWeight = FontWeight.Black)
+        Text(title, color = if (selected) PokeWhite else PokeMuted,
+            fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun PokePageHeading(eyebrow: String, title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(eyebrow, color = PokeGold, fontSize = 9.sp,
+            fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+        Text(title, color = PokeWhite, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = PokeMuted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun PokeInfoCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
+            .background(Brush.linearGradient(listOf(Color(0xE91A3A59), Color(0xE9102944))))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun PokeMiniBadge(label: String, accent: Color) {
+    Box(Modifier.clip(CircleShape).background(accent.copy(alpha = 0.13f))
+        .padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Text(label, color = accent, fontSize = 8.sp,
+            fontWeight = FontWeight.Black, letterSpacing = 0.7.sp)
+    }
+}
+
+@Composable
+private fun PokePrimaryAction(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = PokeCyan, contentColor = PokeNavy)
+    ) {
+        Text(label, fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.7.sp)
+    }
+}
+
+@Composable
+private fun PokeSecondaryAction(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, modifier = Modifier.fillMaxWidth().height(44.dp),
+        shape = RoundedCornerShape(13.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF294766), contentColor = PokeWhite)
+    ) {
+        Text(label, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun PokeStepRow(number: String, title: String, description: String) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = PokeWorldWhite,
-            modifier = Modifier.size(21.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = label,
-            color = PokeWorldWhite,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_arrow_right_rounded),
-            contentDescription = null,
-            tint = Color(0xFFB8D5ED),
-            modifier = Modifier.size(16.dp)
-        )
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF244966)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(number, color = PokeCyan, fontSize = 9.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = PokeWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = PokeMuted, fontSize = 9.sp)
+        }
+        Text("›", color = PokeGold, fontSize = 22.sp)
     }
 }
 
 @Composable
-private fun PokeWorldSidebarDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .height(1.dp)
-            .background(Color(0x335FA8D8))
-    )
-}
-
-@Composable
-private fun PokeWorldTag(label: String) {
-    Text(
-        text = label,
-        color = Color(0xFFEAF5FF),
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .background(Color(0xFF1B3B60), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    )
-}
-
-
-@Composable
-private fun PokeWorldHotspot(
-    maxWidth: Dp,
-    maxHeight: Dp,
-    x: Float,
-    y: Float,
-    width: Float,
-    height: Float,
-    enabled: Boolean = true,
+private fun PokeSettingTile(
+    modifier: Modifier = Modifier,
+    symbol: String,
+    title: String,
+    subtitle: String,
     onClick: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .offset(x = maxWidth * x, y = maxHeight * y)
-            .size(width = maxWidth * width, height = maxHeight * height)
-            .clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(PokePanel)
+            .clickable(onClick = onClick).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(symbol, color = PokeCyan, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Text(title, color = PokeWhite, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = PokeMuted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun PokeSettingRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .clickable { onCheckedChange(!checked) }.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = PokeWhite, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = PokeMuted, fontSize = 10.sp)
+        }
+        Box(
+            Modifier.size(width = 42.dp, height = 24.dp).clip(CircleShape)
+                .background(if (checked) PokeCyan else Color(0xFF344C64)).padding(3.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(Modifier.size(18.dp).background(if (checked) PokeNavy else PokeMuted, CircleShape))
+        }
+    }
+}
+
+@Composable
+private fun PokeSnowLayer(modifier: Modifier = Modifier, intensity: Float = 1f) {
+    val transition = rememberInfiniteTransition(label = "PokeWorld snow")
+    val phase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing)),
+        label = "Snow phase"
     )
+    Canvas(modifier) {
+        repeat(24) { index ->
+            val startX = ((index * 43 + 17) % 101) / 101f
+            val startY = ((index * 67 + 13) % 97) / 97f
+            val sway = sin((phase * 6.28318f) + index * 1.3f) * 0.018f
+            val x = ((startX + sway + 1f) % 1f) * size.width
+            val y = ((startY + phase * (0.32f + (index % 4) * 0.08f)) % 1f) * size.height
+            val radius = (1.2f + (index % 4) * 0.65f) * intensity
+            val alpha = (0.20f + (index % 4) * 0.07f) * intensity
+            drawCircle(Color.White.copy(alpha = alpha), radius, Offset(x, y))
+        }
+        repeat(5) { index ->
+            val x = size.width * (0.16f + index * 0.17f)
+            val y = size.height * (0.18f + ((index * 23) % 67) / 100f)
+            val pulse = (sin(phase * 6.28318f + index * 2f) + 1f) * 0.5f
+            val glow = Color(0xFFFFE6A4).copy(alpha = 0.13f + pulse * 0.25f)
+            val length = (3f + pulse * 4f) * intensity
+            drawLine(glow, Offset(x - length, y), Offset(x + length, y), strokeWidth = 1.2f)
+            drawLine(glow, Offset(x, y - length), Offset(x, y + length), strokeWidth = 1.2f)
+            drawCircle(glow, 1.5f, Offset(x, y))
+        }
+    }
 }

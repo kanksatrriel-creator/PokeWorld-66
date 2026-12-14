@@ -50,6 +50,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -165,6 +166,21 @@ fun MainScreen(
         backgroundColor().copy(alpha = launcherBackgroundOpacity)
     } else backgroundColor()
 
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFF69DDF2),
+            onPrimary = Color(0xFF071426),
+            secondary = Color(0xFFFFD16C),
+            onSecondary = Color(0xFF071426),
+            tertiary = Color(0xFFFF6478),
+            background = Color(0xFF071426),
+            surface = Color(0xFF0D2038),
+            onSurface = Color(0xFFF4FAFF),
+            onBackground = Color(0xFFF4FAFF),
+            surfaceVariant = Color(0xFF1A3A58),
+            onSurfaceVariant = Color(0xFFABC4D8)
+        )
+    ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = backgroundColor,
@@ -245,6 +261,7 @@ fun MainScreen(
                 }
             }
         }
+    }
     }
 }
 
