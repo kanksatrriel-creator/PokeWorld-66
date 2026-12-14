@@ -449,7 +449,17 @@ private fun PokeHeroCard(
     } else {
         0.35f
     }
-    Box(modifier.clip(RoundedCornerShape(28.dp)).background(PokeNavySoft)) {
+    Box(
+        modifier.clip(RoundedCornerShape(28.dp))
+            .background(PokeNavySoft)
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(Color(0x8879D9F3), Color(0x337CE2F2), Color(0x66FFD16C))
+                ),
+                RoundedCornerShape(28.dp)
+            )
+    ) {
         Image(
             painter = painterResource(R.drawable.pokeworld_winter_background),
             contentDescription = "Лукарио в зимнем мире POKE WORLD",
@@ -775,7 +785,20 @@ private fun PokeSettingsPage(
 @Composable
 private fun PokeBottomNavigation(selected: PokeTab, onSelect: (PokeTab) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFF071426)).padding(horizontal = 9.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0D2943), Color(0xFF071426))
+                )
+            )
+            .border(
+                1.dp,
+                Brush.horizontalGradient(
+                    listOf(Color.Transparent, Color(0x555DCBEA), Color.Transparent)
+                ),
+                RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+            )
+            .padding(horizontal = 9.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         PokeNavItem("Главная", "⌂", selected == PokeTab.HOME, Modifier.weight(1f)) { onSelect(PokeTab.HOME) }
@@ -933,8 +956,44 @@ private fun PokeSettingRow(
     }
 }
 
+private data class PokeSnowflake(
+    val x: Float,
+    val y: Float,
+    val speed: Float,
+    val phase: Float,
+    val radius: Float,
+    val alpha: Float
+)
+
+private data class PokeSnowSpark(
+    val x: Float,
+    val y: Float,
+    val phase: Float
+)
+
 @Composable
 private fun PokeSnowLayer(modifier: Modifier = Modifier, intensity: Float = 1f) {
+    val flakes = remember(intensity) {
+        List(24) { index ->
+            PokeSnowflake(
+                x = ((index * 43 + 17) % 101) / 101f,
+                y = ((index * 67 + 13) % 97) / 97f,
+                speed = 0.32f + (index % 4) * 0.08f,
+                phase = index * 1.3f,
+                radius = (1.2f + (index % 4) * 0.65f) * intensity,
+                alpha = (0.20f + (index % 4) * 0.07f) * intensity
+            )
+        }
+    }
+    val sparks = remember(intensity) {
+        List(5) { index ->
+            PokeSnowSpark(
+                x = 0.16f + index * 0.17f,
+                y = 0.18f + ((index * 23) % 67) / 100f,
+                phase = index * 2f
+            )
+        }
+    }
     val transition = rememberInfiniteTransition(label = "PokeWorld snow")
     val phase by transition.animateFloat(
         initialValue = 0f, targetValue = 1f,
@@ -942,20 +1001,20 @@ private fun PokeSnowLayer(modifier: Modifier = Modifier, intensity: Float = 1f) 
         label = "Snow phase"
     )
     Canvas(modifier) {
-        repeat(24) { index ->
-            val startX = ((index * 43 + 17) % 101) / 101f
-            val startY = ((index * 67 + 13) % 97) / 97f
-            val sway = sin((phase * 6.28318f) + index * 1.3f) * 0.018f
-            val x = ((startX + sway + 1f) % 1f) * size.width
-            val y = ((startY + phase * (0.32f + (index % 4) * 0.08f)) % 1f) * size.height
-            val radius = (1.2f + (index % 4) * 0.65f) * intensity
-            val alpha = (0.20f + (index % 4) * 0.07f) * intensity
-            drawCircle(Color.White.copy(alpha = alpha), radius, Offset(x, y))
+        flakes.forEach { flake ->
+            val sway = sin((phase * 6.28318f) + flake.phase) * 0.018f
+            val x = ((flake.x + sway + 1f) % 1f) * size.width
+            val y = ((flake.y + phase * flake.speed) % 1f) * size.height
+            drawCircle(
+                Color.White.copy(alpha = flake.alpha),
+                flake.radius,
+                Offset(x, y)
+            )
         }
-        repeat(5) { index ->
-            val x = size.width * (0.16f + index * 0.17f)
-            val y = size.height * (0.18f + ((index * 23) % 67) / 100f)
-            val pulse = (sin(phase * 6.28318f + index * 2f) + 1f) * 0.5f
+        sparks.forEach { spark ->
+            val x = size.width * spark.x
+            val y = size.height * spark.y
+            val pulse = (sin(phase * 6.28318f + spark.phase) + 1f) * 0.5f
             val glow = Color(0xFFFFE6A4).copy(alpha = 0.13f + pulse * 0.25f)
             val length = (3f + pulse * 4f) * intensity
             drawLine(glow, Offset(x - length, y), Offset(x + length, y), strokeWidth = 1.2f)
