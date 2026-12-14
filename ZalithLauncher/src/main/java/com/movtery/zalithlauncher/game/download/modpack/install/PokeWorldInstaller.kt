@@ -65,12 +65,14 @@ object PokeWorldInstaller {
             return@withContext
         }
 
-        check(appContext.cacheDir.usableSpace >= RELEASE_SIZE + 64L * 1024L * 1024L) {
-            "Недостаточно места для загрузки архива. Освободи не менее 900 МиБ."
-        }
-
         val archive = File(appContext.cacheDir, "pokeworld-$RELEASE_SHA256.zip")
         val partialArchive = File(appContext.cacheDir, "pokeworld-$RELEASE_SHA256.zip.part")
+        val alreadyDownloaded = partialArchive.takeIf { it.isFile }
+            ?.length()?.coerceAtMost(RELEASE_SIZE) ?: 0L
+        val remainingDownload = RELEASE_SIZE - alreadyDownloaded
+        check(appContext.cacheDir.usableSpace >= remainingDownload + 64L * 1024L * 1024L) {
+            "Недостаточно места для оставшейся загрузки. Освободи место и попробуй снова."
+        }
         val staging = File(versionsDirectory, ".pokeworld-installing-${System.currentTimeMillis()}")
         var installed = false
 
