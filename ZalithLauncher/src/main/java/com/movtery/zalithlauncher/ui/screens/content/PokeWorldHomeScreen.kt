@@ -353,7 +353,8 @@ fun PokeWorldHomeScreen(
 @Composable
 private fun PokeTopBar(username: String, onProfile: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF08182B))
+        modifier = Modifier.fillMaxWidth()
+            .background(Brush.horizontalGradient(listOf(Color(0xFF071426), Color(0xFF102844))))
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -522,6 +523,7 @@ private fun PokeGameStatusRow(installed: Boolean, installing: Boolean) {
 private fun PokeStatusPill(modifier: Modifier, top: String, bottom: String, accent: Color) {
     Column(
         modifier.clip(RoundedCornerShape(15.dp)).background(PokePanel)
+            .border(1.dp, accent.copy(alpha = 0.26f), RoundedCornerShape(15.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -802,6 +804,11 @@ private fun PokeNavItem(
             fontSize = 19.sp, fontWeight = FontWeight.Black)
         Text(title, color = if (selected) PokeWhite else PokeMuted,
             fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        Box(
+            Modifier.padding(top = 2.dp).width(18.dp).height(2.dp)
+                .clip(CircleShape)
+                .background(if (selected) PokeCyan else Color.Transparent)
+        )
     }
 }
 
