@@ -79,6 +79,9 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.download.modpack.install.POKE_WORLD_VERSION_NAME
 import com.movtery.zalithlauncher.game.download.modpack.install.PokeWorldInstaller
+import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
+import com.movtery.zalithlauncher.setting.RendererSettings
+import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.ui.base.BaseScreen
@@ -124,7 +127,7 @@ fun PokeWorldHomeScreen(
     var selectedTab by rememberSaveable { mutableStateOf(PokeTab.HOME) }
     var musicEnabled by remember { mutableStateOf(preferences.getBoolean("music_enabled", true)) }
     var animatedEffectsEnabled by remember {
-        mutableStateOf(preferences.getBoolean("animated_effects_enabled", true))
+        mutableStateOf(preferences.getBoolean("animated_effects_enabled", false))
     }
     val musicPlayer = remember { mutableStateOf<MediaPlayer?>(null) }
     var showInstallConfirmation by remember { mutableStateOf(false) }
@@ -132,6 +135,7 @@ fun PokeWorldHomeScreen(
     var installProgress by remember { mutableFloatStateOf(0f) }
     var installStatus by remember { mutableStateOf("") }
     var installError by remember { mutableStateOf<String?>(null) }
+    var performancePresetApplied by rememberSaveable { mutableStateOf(false) }
 
     val installedPack = versions.firstOrNull {
         it.getVersionName() == POKE_WORLD_VERSION_NAME && it.isValid()
@@ -294,6 +298,14 @@ fun PokeWorldHomeScreen(
                             onMusicChange = { musicEnabled = it },
                             animatedEffectsEnabled = animatedEffectsEnabled,
                             onAnimatedEffectsChange = { animatedEffectsEnabled = it },
+                            performancePresetApplied = performancePresetApplied,
+                            onApplyPerformancePreset = {
+                                RendererSettings.renderer.save(MobileGluesRenderer.getUniqueIdentifier())
+                                RendererSettings.resolutionRule.save(ResolutionRule.PERCENTAGE)
+                                RendererSettings.resolutionRatio.save(80)
+                                RendererSettings.sustainedPerformance.save(true)
+                                performancePresetApplied = true
+                            },
                             onProfile = ::openProfile,
                             onGameSettings = { openSettings(NormalNavKey.Settings.Game) },
                             onRendererSettings = { openSettings(NormalNavKey.Settings.Renderer) },
@@ -726,6 +738,8 @@ private fun PokeSettingsPage(
     onMusicChange: (Boolean) -> Unit,
     animatedEffectsEnabled: Boolean,
     onAnimatedEffectsChange: (Boolean) -> Unit,
+    performancePresetApplied: Boolean,
+    onApplyPerformancePreset: () -> Unit,
     onProfile: () -> Unit,
     onGameSettings: () -> Unit,
     onRendererSettings: () -> Unit,
@@ -769,6 +783,32 @@ private fun PokeSettingsPage(
                 onAnimatedEffectsChange
             )
             PokeSecondaryAction("ОТКРЫТЬ НАСТРОЙКИ ЛАУНЧЕРА", onLauncherSettings)
+        }
+        PokeInfoCard {
+            PokeMiniBadge("MALI-G925 • BALANCED", PokeCyan)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Профиль производительности",
+                color = PokeWhite,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black
+            )
+            Text(
+                "MobileGlues 4.0 • 80% разрешения • устойчивый режим",
+                color = PokeMuted,
+                fontSize = 10.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            PokePrimaryAction(
+                if (performancePresetApplied) "ПРОФИЛЬ ПРИМЕНЁН" else "ПРИМЕНИТЬ СБАЛАНСИРОВАННЫЙ ПРОФИЛЬ",
+                onApplyPerformancePreset
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Профиль меняет глобальные параметры рендерера для игр в лаунчере. FSR и экспериментальные расширения не включаются автоматически.",
+                color = PokeMuted,
+                fontSize = 10.sp
+            )
         }
         PokeInfoCard {
             Text("ГРАФИЧЕСКИЙ ДВИЖОК", color = PokeCyan, fontSize = 10.sp, fontWeight = FontWeight.Black)
@@ -974,7 +1014,7 @@ private data class PokeSnowSpark(
 @Composable
 private fun PokeSnowLayer(modifier: Modifier = Modifier, intensity: Float = 1f) {
     val flakes = remember(intensity) {
-        List(24) { index ->
+        List(14) { index ->
             PokeSnowflake(
                 x = ((index * 43 + 17) % 101) / 101f,
                 y = ((index * 67 + 13) % 97) / 97f,
@@ -986,7 +1026,7 @@ private fun PokeSnowLayer(modifier: Modifier = Modifier, intensity: Float = 1f) 
         }
     }
     val sparks = remember(intensity) {
-        List(5) { index ->
+        List(3) { index ->
             PokeSnowSpark(
                 x = 0.16f + index * 0.17f,
                 y = 0.18f + ((index * 23) % 67) / 100f,
