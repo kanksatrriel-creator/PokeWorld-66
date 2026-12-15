@@ -794,7 +794,7 @@ private fun PokeSettingsPage(
                 fontWeight = FontWeight.Black
             )
             Text(
-                "MobileGlues 4.0 • 80% разрешения • устойчивый режим",
+                "MobileGlues • OpenGL 4.0 • 80% разрешения • устойчивый режим",
                 color = PokeMuted,
                 fontSize = 10.sp
             )
